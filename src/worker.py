@@ -29,13 +29,18 @@ async def check_news_job():
 
     # 1. Load Configurations
     gemini_key = await get_config_value("gemini_api_key")
+    access_token = await get_config_value("google_access_token")
+    model_name = await get_config_value("gemini_model", "gemini-1.5-flash")
+
     webhook_url = await get_config_value("slack_webhook_url")
 
-    if not gemini_key:
-        logging.warning("Gemini API Key not set. Skipping job.")
+    if not gemini_key and not access_token:
+        logging.warning("No Gemini API Key or OAuth Token set. Skipping job.")
         return
 
-    ai_service = GeminiService(api_key=gemini_key)
+    ai_service = GeminiService(
+        api_key=gemini_key, access_token=access_token, model_name=model_name
+    )
     notification_service = NotificationService(webhook_url=webhook_url)
     news_fetcher = GoogleNewsFetcher()
 

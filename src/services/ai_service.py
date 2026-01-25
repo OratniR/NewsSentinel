@@ -1,22 +1,47 @@
 import google.generativeai as genai
 import os
 import json
-from typing import Dict, Any
+from typing import Dict, Any, Optional
 import logging
+from google.oauth2.credentials import Credentials
 
 
 class GeminiService:
-    def __init__(self, api_key: str = None):
-        self.api_key = api_key or os.getenv("GOOGLE_API_KEY")
-        if self.api_key:
-            genai.configure(api_key=self.api_key)
+    def __init__(
+        self,
+        api_key: str = None,
+        access_token: str = None,
+        model_name: str = "gemini-1.5-flash",
+    ):
+        self.model_name = model_name
+
+        if access_token:
+            # OAuth Mode
+            creds = Credentials(token=access_token)
+            genai.configure(credentials=creds)
             self.model = genai.GenerativeModel(
-                "gemini-1.5-flash",
+                self.model_name,
+                generation_config={"response_mime_type": "application/json"},
+            )
+        elif api_key:
+            # API Key Mode
+            genai.configure(api_key=api_key)
+            self.model = genai.GenerativeModel(
+                self.model_name,
                 generation_config={"response_mime_type": "application/json"},
             )
         else:
-            self.model = None
-            logging.warning("GOOGLE_API_KEY not found. AI service will not work.")
+            # Try Env
+            env_key = os.getenv("GOOGLE_API_KEY")
+            if env_key:
+                genai.configure(api_key=env_key)
+                self.model = genai.GenerativeModel(
+                    self.model_name,
+                    generation_config={"response_mime_type": "application/json"},
+                )
+            else:
+                self.model = None
+                logging.warning("No Gemini API Key or OAuth Token provided.")
 
     async def analyze_relevance(
         self, hypothesis: str, article: Dict[str, str]
@@ -24,7 +49,7 @@ class GeminiService:
         if not self.model:
             return {
                 "score": 0,
-                "reasoning": "API Key missing. Cannot analyze.",
+                "reasoning": "Auth missing. Cannot analyze.",
                 "notify": False,
             }
 
