@@ -1,9 +1,9 @@
 from authlib.integrations.starlette_client import OAuth
 from starlette.middleware.sessions import SessionMiddleware
 from nicegui import app
-from ..infrastructure.persistence.database import async_session
+from src.infrastructure.persistence.database import async_session
 from sqlmodel import select
-from ..domain.models import Setting
+from src.domain.models import Setting
 import os
 
 # We need a secret key for session

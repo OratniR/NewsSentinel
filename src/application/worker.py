@@ -6,11 +6,11 @@ import logging
 import os
 import asyncio
 
-from ..infrastructure.persistence.database import async_session
-from ..domain.models import Monitor, NotificationLog, Setting
-from ..infrastructure.external.google_news_fetcher import GoogleNewsFetcher
-from ..infrastructure.external.gemini_service import GeminiService
-from ..infrastructure.external.slack_notifier import NotificationService
+from src.infrastructure.persistence.database import async_session
+from src.domain.models import Monitor, NotificationLog, Setting
+from src.infrastructure.external.google_news_fetcher import GoogleNewsFetcher
+from src.infrastructure.external.gemini_service import GeminiService
+from src.infrastructure.external.slack_notifier import NotificationService
 
 # Global scheduler instance
 scheduler = AsyncIOScheduler()

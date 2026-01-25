@@ -1,10 +1,10 @@
 from typing import Any
 from nicegui import ui
 from sqlmodel import select, delete
-from ..domain.models import Monitor, NotificationLog
-from ..infrastructure.persistence.database import async_session
+from src.domain.models import Monitor, NotificationLog
+from src.infrastructure.persistence.database import async_session
 from .layout import frame
-from ..application.worker import check_news_job
+from src.application.worker import check_news_job
 
 
 async def toggle_monitor(monitor: Monitor) -> None:
