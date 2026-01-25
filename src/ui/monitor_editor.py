@@ -1,0 +1,152 @@
+from nicegui import ui
+from sqlmodel import select
+from ..models import Monitor, Setting
+from ..database import async_session
+from .layout import frame
+from ..services.news_fetcher import GoogleNewsFetcher
+from ..services.ai_service import GeminiService
+import os
+
+
+async def get_api_key():
+    async with async_session() as session:
+        result = await session.exec(
+            select(Setting).where(Setting.key == "gemini_api_key")
+        )
+        setting = result.first()
+        return setting.value if setting else os.getenv("GEMINI_API_KEY")
+
+
+def monitor_editor_page(monitor_id: str = None):
+    # State
+    name_input = ui.input("Monitor Name").classes("w-full")
+    query_input = (
+        ui.input("Search Query (Google News RSS)")
+        .classes("w-full")
+        .props('placeholder="e.g. TSMC Arizona"')
+    )
+    hypothesis_input = (
+        ui.textarea("Hypothesis / Context")
+        .classes("w-full h-32")
+        .props('placeholder="Describe what you are looking for..."')
+    )
+    preview_container = ui.column().classes("w-full mt-4 gap-4")
+
+    async def load_monitor():
+        if not monitor_id:
+            return
+        try:
+            m_id = int(monitor_id)
+            async with async_session() as session:
+                monitor = await session.get(Monitor, m_id)
+                if monitor:
+                    name_input.value = monitor.name
+                    query_input.value = monitor.rss_query
+                    hypothesis_input.value = monitor.hypothesis
+        except ValueError:
+            ui.notify("Invalid Monitor ID", type="negative")
+
+    async def save_monitor():
+        if not name_input.value or not query_input.value or not hypothesis_input.value:
+            ui.notify("Please fill all fields", type="warning")
+            return
+
+        async with async_session() as session:
+            if monitor_id:
+                monitor = await session.get(Monitor, int(monitor_id))
+                if not monitor:
+                    return
+                monitor.name = name_input.value
+                monitor.rss_query = query_input.value
+                monitor.hypothesis = hypothesis_input.value
+                session.add(monitor)
+            else:
+                monitor = Monitor(
+                    name=name_input.value,
+                    rss_query=query_input.value,
+                    hypothesis=hypothesis_input.value,
+                    is_active=True,
+                )
+                session.add(monitor)
+            await session.commit()
+            ui.notify("Monitor Saved!", type="positive")
+            ui.open("/")
+
+    async def run_preview():
+        preview_container.clear()
+        if not query_input.value:
+            ui.notify("Please enter a query first", type="warning")
+            return
+
+        with preview_container:
+            ui.spinner("dots", size="lg")
+
+        # 1. Fetch
+        fetcher = GoogleNewsFetcher()
+        articles = await fetcher.fetch(query_input.value)
+
+        preview_container.clear()
+
+        if not articles:
+            with preview_container:
+                ui.label("No articles found for this query.").classes("text-red-400")
+            return
+
+        # 2. Analyze top 3
+        api_key = await get_api_key()
+        ai = GeminiService(api_key=api_key)
+
+        with preview_container:
+            ui.label(f"Found {len(articles)} articles. Analyzing top 3...").classes(
+                "text-sm text-gray-500"
+            )
+
+            for article in articles[:3]:
+                with ui.card().classes("w-full p-4 border border-gray-700"):
+                    ui.label(article["title"]).classes("text-lg font-bold")
+                    ui.link(article["source"], article["link"]).classes(
+                        "text-sm text-blue-400 mb-2"
+                    )
+                    ui.label(article["summary"]).classes("text-sm text-gray-400 mb-2")
+
+                    # AI Result placeholder
+                    result_row = ui.row().classes("items-center gap-2")
+                    with result_row:
+                        ui.spinner("dots", size="sm")
+                        ui.label("Analyzing...")
+
+                    # Run analysis
+                    analysis = await ai.analyze_relevance(
+                        hypothesis_input.value, article
+                    )
+
+                    # Update UI
+                    result_row.clear()
+                    with result_row:
+                        score = analysis.get("score", 0)
+                        color = (
+                            "green" if score >= 7 else "orange" if score >= 4 else "red"
+                        )
+                        ui.badge(f"Score: {score}/10", color=color).classes("text-lg")
+                        ui.label(analysis.get("reasoning")).classes(
+                            "italic text-gray-300"
+                        )
+
+    with frame("Monitor Editor"):
+        with ui.card().classes("w-full max-w-3xl mx-auto p-6"):
+            name_input
+            query_input
+            hypothesis_input
+
+            with ui.row().classes("mt-4 justify-between w-full"):
+                ui.button(
+                    "Preview Results", on_click=run_preview, icon="science"
+                ).props("outline")
+                ui.button("Save Monitor", on_click=save_monitor, icon="save")
+
+            ui.separator().classes("my-6")
+            ui.label("Preview Output").classes("text-xl font-bold mb-2")
+            preview_container
+
+    # Trigger load
+    ui.timer(0.1, load_monitor, once=True)

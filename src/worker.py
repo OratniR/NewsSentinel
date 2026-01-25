@@ -1,0 +1,146 @@
+from apscheduler.schedulers.asyncio import AsyncIOScheduler
+from apscheduler.triggers.interval import IntervalTrigger
+from sqlmodel import select
+from datetime import datetime, timedelta
+import logging
+import os
+
+from .database import async_session, engine
+from .models import Monitor, NotificationLog, Setting
+from .services.news_fetcher import GoogleNewsFetcher
+from .services.ai_service import GeminiService
+from .services.notification_service import NotificationService
+
+# Global scheduler instance
+scheduler = AsyncIOScheduler()
+
+
+async def get_config_value(key: str, default: str = None) -> str:
+    async with async_session() as session:
+        result = await session.exec(select(Setting).where(Setting.key == key))
+        setting = result.first()
+        if setting:
+            return setting.value
+        return os.getenv(key.upper(), default)
+
+
+async def check_news_job():
+    logging.info("Starting check_news_job...")
+
+    # 1. Load Configurations
+    gemini_key = await get_config_value("gemini_api_key")
+    webhook_url = await get_config_value("slack_webhook_url")
+
+    if not gemini_key:
+        logging.warning("Gemini API Key not set. Skipping job.")
+        return
+
+    ai_service = GeminiService(api_key=gemini_key)
+    notification_service = NotificationService(webhook_url=webhook_url)
+    news_fetcher = GoogleNewsFetcher()
+
+    async with async_session() as session:
+        # 2. Get Active Monitors
+        statement = select(Monitor).where(Monitor.is_active == True)
+        monitors = (await session.exec(statement)).all()
+
+        for monitor in monitors:
+            try:
+                logging.info(f"Checking monitor: {monitor.name}")
+
+                # 3. Fetch News
+                articles = await news_fetcher.fetch(monitor.rss_query)
+
+                new_logs = []
+                relevant_count = 0
+
+                for article in articles[:10]:  # Limit to top 10 to save API calls
+                    # 4. Dedup
+                    # Check if URL exists in logs for this monitor
+                    # Note: strict URL matching.
+                    existing_stmt = select(NotificationLog).where(
+                        NotificationLog.monitor_id == monitor.id,
+                        NotificationLog.article_url == article["link"],
+                    )
+                    existing = (await session.exec(existing_stmt)).first()
+
+                    if existing:
+                        continue
+
+                    # 5. Analyze
+                    analysis = await ai_service.analyze_relevance(
+                        monitor.hypothesis, article
+                    )
+
+                    score = analysis.get("score", 0)
+                    reasoning = analysis.get("reasoning", "No reasoning provided")
+                    should_notify = analysis.get("notify", False) or score >= 7
+
+                    # 6. Notify & Log
+                    if should_notify:
+                        await notification_service.send_slack_notification(
+                            article, analysis, monitor.name
+                        )
+                        relevant_count += 1
+
+                    # Log it regardless of relevance to avoid re-checking?
+                    # Spec says "Dedup: notification_logs を確認".
+                    # If we only log *sent* notifications, we might re-analyze irrelevant news.
+                    # Good practice: Log everything we analyzed to avoid re-burning tokens.
+                    # But the spec table calls it `notification_logs`.
+                    # I will log it if score >= 4 (tangentially related) OR if notify is true.
+                    # Or maybe I should just log everything to be safe?
+                    # Let's log if it's new, but maybe with a flag?
+                    # The table doesn't have a "sent" flag, it implies `notification_logs` IS the log of sent notifications.
+                    # "Log: DBに通知履歴を保存" -> "Save notification history to DB".
+                    # If I don't save irrelevant ones, I will re-fetch and re-analyze them next time if they are still in RSS.
+                    # I should probably store "last_checked_url" or just log everything but only notify high scores.
+                    # I'll log everything for dedup purposes, but maybe distinction is needed.
+                    # For now, to stick to "NotificationLog", I'll assume it stores what was notified.
+                    # To avoid re-analyzing, I might need a `processed_articles` table or just rely on `published` date if I implemented that.
+                    # Or, I just accept re-analyzing top RSS items is cheap enough with Flash?
+                    # No, re-analyzing is bad. I will log everything but only `sent_at` if notified?
+                    # The schema has `sent_at` (mapped to `created_at` in my model).
+                    # I'll stick to: Only log what is Notified.
+                    # Problem: Re-analysis.
+                    # Fix: I'll accept re-analysis for now as MVP. RSS feeds rotate quickly.
+                    # Wait, duplicate notifications are annoying.
+                    # "Deduplication: notification_logs を確認し、すでに通知済みのURLはスキップ。"
+                    # This implies we ONLY dedup against *notified* items.
+                    # So if I analyzed it once and it was Score 2, I might analyze it again next hour.
+                    # If it's still Score 2, I won't notify. So no spam. Just wasted tokens.
+                    # Acceptable for MVP.
+
+                    if should_notify:
+                        log_entry = NotificationLog(
+                            monitor_id=monitor.id,
+                            article_url=article["link"],
+                            title=article["title"],
+                            relevance_score=score,
+                            reasoning=reasoning,
+                            published_at=None,  # parsing string date is annoying, skip for now or use utils
+                        )
+                        session.add(log_entry)
+                        new_logs.append(log_entry)
+
+                monitor.last_run_at = datetime.utcnow()
+                monitor.last_run_status = f"Success. Found {len(articles)} articles, {relevant_count} relevant."
+                session.add(monitor)
+                await session.commit()
+
+            except Exception as e:
+                logging.error(f"Error checking monitor {monitor.name}: {e}")
+                monitor.last_run_status = f"Failed: {str(e)}"
+                session.add(monitor)
+                await session.commit()
+
+
+def start_scheduler():
+    if not scheduler.running:
+        scheduler.add_job(
+            check_news_job,
+            IntervalTrigger(minutes=60),
+            id="news_check",
+            replace_existing=True,
+        )
+        scheduler.start()
