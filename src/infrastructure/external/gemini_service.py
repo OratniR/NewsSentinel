@@ -1,4 +1,4 @@
-import google.generativeai as genai
+import google.generativeai as genai  # type: ignore
 import os
 import json
 import asyncio
@@ -11,10 +11,10 @@ from google.api_core import exceptions
 class GeminiService:
     def __init__(
         self,
-        api_key: str = None,
-        access_token: str = None,
+        api_key: str | None = None,
+        access_token: str | None = None,
         model_name: str = "gemini-1.5-flash",
-    ):
+    ) -> None:
         self.model_name = model_name
 
         if access_token:

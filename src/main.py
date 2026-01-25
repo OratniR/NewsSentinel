@@ -2,6 +2,7 @@ from nicegui import ui, app
 from dotenv import load_dotenv
 from fastapi import Request
 from fastapi.responses import RedirectResponse
+from typing import Any
 
 from .infrastructure.persistence.database import init_db, async_session
 from .domain.models import Setting
@@ -22,7 +23,7 @@ init_session_middleware()
 
 
 @app.get("/login")
-async def login(request: Request):
+async def login(request: Request) -> Any:
     # Ensure OAuth is registered
     if not await register_oauth():
         return "Error: Google Client ID/Secret not configured in Settings."
@@ -32,7 +33,7 @@ async def login(request: Request):
 
 
 @app.get("/auth")
-async def auth(request: Request):
+async def auth(request: Request) -> Any:
     try:
         token = await oauth.google.authorize_access_token(request)
     except Exception as error:
@@ -57,27 +58,27 @@ async def auth(request: Request):
 
 
 @ui.page("/")
-async def index_page():
+async def index_page() -> None:
     await dashboard_page()
 
 
 @ui.page("/monitor/new")
-def new_monitor_page():
+def new_monitor_page() -> None:
     monitor_editor_page(monitor_id=None)
 
 
 @ui.page("/monitor/{monitor_id}")
-def edit_monitor_page(monitor_id: str):
+def edit_monitor_page(monitor_id: str) -> None:
     monitor_editor_page(monitor_id=monitor_id)
 
 
 @ui.page("/settings")
-def config_page():
+def config_page() -> None:
     settings_page()
 
 
-def main():
-    async def bootstrap():
+def main() -> None:
+    async def bootstrap() -> None:
         # 1. Initialize DB first
         await init_db()
 

@@ -1,4 +1,4 @@
-import feedparser
+import feedparser  # type: ignore
 import urllib.parse
 from typing import List, Dict
 import asyncio
@@ -8,7 +8,7 @@ from concurrent.futures import ThreadPoolExecutor
 class GoogleNewsFetcher:
     BASE_URL = "https://news.google.com/rss/search"
 
-    def __init__(self, language: str = "en-US", region: str = "US"):
+    def __init__(self, language: str = "en-US", region: str = "US") -> None:
         self.language = language
         self.region = region
         self.ceid = f"{region}:{language.split('-')[0]}"

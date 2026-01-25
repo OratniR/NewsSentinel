@@ -4,7 +4,7 @@ DB_URL = "sqlite:///news_sentinel.db"
 engine = create_engine(DB_URL)
 
 
-def migrate():
+def migrate() -> None:
     print("Migrating database...")
     with engine.begin() as conn:
         try:

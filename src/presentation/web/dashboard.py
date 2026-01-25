@@ -6,7 +6,7 @@ from .layout import frame
 from ..application.worker import check_news_job
 
 
-async def toggle_monitor(monitor: Monitor):
+async def toggle_monitor(monitor: Monitor) -> None:
     monitor.is_active = not monitor.is_active
     async with async_session() as session:
         session.add(monitor)
@@ -16,7 +16,7 @@ async def toggle_monitor(monitor: Monitor):
     # Ideally refresh the UI card
 
 
-async def delete_monitor_task(monitor_id: int):
+async def delete_monitor_task(monitor_id: int) -> None:
     async with async_session() as session:
         # Delete logs first (manual cascade)
         await session.exec(
@@ -28,9 +28,9 @@ async def delete_monitor_task(monitor_id: int):
     ui.notify("Monitor deleted", type="positive")
 
 
-async def dashboard_page():
+async def dashboard_page() -> None:
     @ui.refreshable
-    async def monitor_list():
+    async def monitor_list() -> None:
         async with async_session() as session:
             result = await session.exec(select(Monitor))
             monitors = result.all()
@@ -84,11 +84,11 @@ async def dashboard_page():
                             on_click=lambda m=monitor: confirm_delete(m),
                         ).props("flat small")
 
-    async def handle_toggle(monitor):
+    async def handle_toggle(monitor) -> None:
         await toggle_monitor(monitor)
-        monitor_list.refresh()
+        monitor_list.refresh()  # type: ignore
 
-    def confirm_delete(monitor):
+    def confirm_delete(monitor) -> None:
         with ui.dialog() as dialog, ui.card():
             ui.label(f"Delete monitor '{monitor.name}'?")
             with ui.row().classes("w-full justify-end"):
@@ -100,16 +100,16 @@ async def dashboard_page():
                 )
         dialog.open()
 
-    async def do_delete(monitor_id, dialog):
+    async def do_delete(monitor_id, dialog) -> None:
         dialog.close()
         await delete_monitor_task(monitor_id)
-        monitor_list.refresh()
+        monitor_list.refresh()  # type: ignore
 
-    async def run_now():
+    async def run_now() -> None:
         ui.notify("Starting manual run...")
         await check_news_job()
         ui.notify("Run completed", type="positive")
-        monitor_list.refresh()
+        monitor_list.refresh()  # type: ignore
 
     with frame("Dashboard"):
         with ui.row().classes("w-full justify-end mb-4"):

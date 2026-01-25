@@ -4,10 +4,10 @@ from ..domain.models import Setting
 from ..infrastructure.persistence.database import async_session
 from .layout import frame
 from ..infrastructure.external.auth_service import register_oauth
-from ..infrastructure.external.notification_service import NotificationService
+from ..infrastructure.external.slack_notifier import NotificationService
 
 
-def settings_page():
+def settings_page() -> None:
     # UI Elements
 
     gemini_key_input = (
@@ -35,10 +35,10 @@ def settings_page():
         label="Gemini Model",
     ).classes("w-full")
 
-    async def load_settings():
+    async def load_settings() -> None:
         async with async_session() as session:
             # Helper
-            async def get_val(k):
+            async def get_val(k: str) -> str | None:
                 r = await session.exec(select(Setting).where(Setting.key == k))
                 s = r.first()
                 return s.value if s else None
@@ -49,7 +49,7 @@ def settings_page():
             slack_webhook_input.value = await get_val("slack_webhook_url")
             model_select.value = await get_val("gemini_model") or "gemini-2.5-flash"
 
-    async def save_settings():
+    async def save_settings() -> None:
         async with async_session() as session:
             # Upsert
             settings_map = {
@@ -79,12 +79,12 @@ def settings_page():
 
             ui.notify("Settings Saved!", type="positive")
 
-    async def login_google():
+    async def login_google() -> None:
         # Trigger the OAuth flow
         # We need to redirect to /login which is handled by FastAPI
         ui.navigate.to("/login")
 
-    async def test_webhook():
+    async def test_webhook() -> None:
         url = slack_webhook_input.value
         if not url:
             ui.notify("Please enter/save a Webhook URL first", type="warning")

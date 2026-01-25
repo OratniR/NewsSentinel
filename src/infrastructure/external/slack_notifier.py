@@ -4,12 +4,12 @@ from typing import Dict, Any
 
 
 class NotificationService:
-    def __init__(self, webhook_url: str = None):
+    def __init__(self, webhook_url: str | None = None) -> None:
         self.webhook_url = webhook_url
 
     async def send_slack_notification(
         self, article: Dict[str, Any], relevance: Dict[str, Any], monitor_name: str
-    ):
+    ) -> None:
         if not self.webhook_url:
             logging.warning("No Slack Webhook URL provided. Skipping notification.")
             return
@@ -48,7 +48,7 @@ class NotificationService:
             except Exception as e:
                 logging.error(f"Failed to send Slack notification: {e}")
 
-    async def send_test_message(self):
+    async def send_test_message(self) -> tuple[bool, str]:
         if not self.webhook_url:
             return False, "No Webhook URL set"
 

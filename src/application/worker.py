@@ -8,16 +8,16 @@ import asyncio
 
 from ..infrastructure.persistence.database import async_session
 from ..domain.models import Monitor, NotificationLog, Setting
-from ..infrastructure.external.news_fetcher import GoogleNewsFetcher
-from ..infrastructure.external.ai_service import GeminiService
-from ..infrastructure.external.notification_service import NotificationService
+from ..infrastructure.external.google_news_fetcher import GoogleNewsFetcher
+from ..infrastructure.external.gemini_service import GeminiService
+from ..infrastructure.external.slack_notifier import NotificationService
 
 # Global scheduler instance
 scheduler = AsyncIOScheduler()
 is_job_running = False
 
 
-async def get_config_value(key: str, default: str = None) -> str:
+async def get_config_value(key: str, default: str | None = None) -> str | None:
     async with async_session() as session:
         result = await session.exec(select(Setting).where(Setting.key == key))
         setting = result.first()
@@ -31,7 +31,7 @@ async def get_config_value(key: str, default: str = None) -> str:
         return os.getenv(key.upper(), default)
 
 
-async def check_news_job():
+async def check_news_job() -> None:
     global is_job_running
     if is_job_running:
         logging.warning("Job already running. Skipping overlap.")
@@ -57,7 +57,9 @@ async def check_news_job():
             return
 
         ai_service = GeminiService(
-            api_key=gemini_key, access_token=access_token, model_name=model_name
+            api_key=gemini_key,
+            access_token=access_token,
+            model_name=model_name or "gemini-2.5-flash",
         )
         notification_service = NotificationService(webhook_url=webhook_url)
         news_fetcher = GoogleNewsFetcher()
@@ -175,7 +177,7 @@ async def check_news_job():
         is_job_running = False
 
 
-def start_scheduler():
+def start_scheduler() -> None:
     if not scheduler.running:
         scheduler.add_job(
             check_news_job,
