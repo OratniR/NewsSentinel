@@ -1,10 +1,10 @@
 from nicegui import ui
 from sqlmodel import select
-from ..models import Monitor, Setting
-from ..database import async_session
+from ..domain.models import Monitor, Setting
+from ..infrastructure.persistence.database import async_session
 from .layout import frame
-from ..services.news_fetcher import GoogleNewsFetcher
-from ..services.ai_service import GeminiService
+from ..infrastructure.external.news_fetcher import GoogleNewsFetcher
+from ..infrastructure.external.ai_service import GeminiService
 import os
 
 

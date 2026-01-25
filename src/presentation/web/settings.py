@@ -1,10 +1,10 @@
 from nicegui import ui, app
 from sqlmodel import select
-from ..models import Setting
-from ..database import async_session
+from ..domain.models import Setting
+from ..infrastructure.persistence.database import async_session
 from .layout import frame
-from ..services.auth_service import oauth, register_oauth
-from ..services.notification_service import NotificationService
+from ..infrastructure.external.auth_service import oauth, register_oauth
+from ..infrastructure.external.notification_service import NotificationService
 
 
 def settings_page():

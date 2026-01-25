@@ -1,0 +1,17 @@
+from sqlmodel import Session, select, delete, create_engine
+from src.models import NotificationLog
+
+DB_URL = "sqlite:///news_sentinel.db"
+engine = create_engine(DB_URL)
+
+
+def reset_logs():
+    with Session(engine) as session:
+        print("Clearing all notification logs...")
+        session.exec(delete(NotificationLog))
+        session.commit()
+        print("Logs cleared. You can run analysis again.")
+
+
+if __name__ == "__main__":
+    reset_logs()

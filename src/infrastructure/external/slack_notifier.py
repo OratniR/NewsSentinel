@@ -48,3 +48,34 @@ class NotificationService:
                 response.raise_for_status()
             except Exception as e:
                 logging.error(f"Failed to send Slack notification: {e}")
+
+    async def send_test_message(self):
+        if not self.webhook_url:
+            return False, "No Webhook URL set"
+
+        payload = {
+            "blocks": [
+                {
+                    "type": "header",
+                    "text": {
+                        "type": "plain_text",
+                        "text": "✅ NewsSentinel: Webhook Test",
+                    },
+                },
+                {
+                    "type": "section",
+                    "text": {
+                        "type": "mrkdwn",
+                        "text": "This is a test notification. If you see this, your Slack integration is working perfectly! 🚀",
+                    },
+                },
+            ]
+        }
+
+        async with httpx.AsyncClient() as client:
+            try:
+                response = await client.post(self.webhook_url, json=payload)
+                response.raise_for_status()
+                return True, "Test sent successfully"
+            except Exception as e:
+                return False, f"Failed: {str(e)}"
