@@ -2,7 +2,7 @@ import google.generativeai as genai
 import os
 import json
 import asyncio
-from typing import Dict, Any, Optional
+from typing import Dict, Any
 import logging
 from google.oauth2.credentials import Credentials
 from google.api_core import exceptions

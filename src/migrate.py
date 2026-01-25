@@ -1,5 +1,4 @@
 from sqlalchemy import create_engine, text
-import os
 
 DB_URL = "sqlite:///news_sentinel.db"
 engine = create_engine(DB_URL)

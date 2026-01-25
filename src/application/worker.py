@@ -1,12 +1,12 @@
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from apscheduler.triggers.interval import IntervalTrigger
 from sqlmodel import select
-from datetime import datetime, timedelta
+from datetime import datetime
 import logging
 import os
 import asyncio
 
-from ..infrastructure.persistence.database import async_session, engine
+from ..infrastructure.persistence.database import async_session
 from ..domain.models import Monitor, NotificationLog, Setting
 from ..infrastructure.external.news_fetcher import GoogleNewsFetcher
 from ..infrastructure.external.ai_service import GeminiService
@@ -64,7 +64,7 @@ async def check_news_job():
 
         async with async_session() as session:
             # 2. Get Active Monitors
-            statement = select(Monitor).where(Monitor.is_active == True)
+            statement = select(Monitor).where(Monitor.is_active)
             monitors = (await session.exec(statement)).all()
 
             for monitor in monitors:

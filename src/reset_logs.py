@@ -1,4 +1,4 @@
-from sqlmodel import Session, select, delete, create_engine
+from sqlmodel import Session, delete, create_engine
 from src.models import NotificationLog
 
 DB_URL = "sqlite:///news_sentinel.db"

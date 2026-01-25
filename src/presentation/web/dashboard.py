@@ -3,7 +3,6 @@ from sqlmodel import select, delete
 from ..domain.models import Monitor, NotificationLog
 from ..infrastructure.persistence.database import async_session
 from .layout import frame
-import asyncio
 from ..application.worker import check_news_job
 
 

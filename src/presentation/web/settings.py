@@ -1,16 +1,14 @@
-from nicegui import ui, app
+from nicegui import ui
 from sqlmodel import select
 from ..domain.models import Setting
 from ..infrastructure.persistence.database import async_session
 from .layout import frame
-from ..infrastructure.external.auth_service import oauth, register_oauth
+from ..infrastructure.external.auth_service import register_oauth
 from ..infrastructure.external.notification_service import NotificationService
 
 
 def settings_page():
     # UI Elements
-    api_key_card = ui.card().classes("w-full p-4 mb-4")
-    oauth_card = ui.card().classes("w-full p-4 mb-4")
 
     gemini_key_input = (
         ui.input("Gemini API Key (Option 1)").classes("w-full").props('type="password"')

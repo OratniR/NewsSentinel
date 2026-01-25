@@ -1,6 +1,5 @@
 from nicegui import ui, app
 from dotenv import load_dotenv
-import os
 from fastapi import Request
 from fastapi.responses import RedirectResponse
 

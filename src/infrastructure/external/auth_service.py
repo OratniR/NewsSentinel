@@ -1,5 +1,4 @@
 from authlib.integrations.starlette_client import OAuth
-from starlette.config import Config
 from starlette.middleware.sessions import SessionMiddleware
 from nicegui import app
 from ..infrastructure.persistence.database import async_session
