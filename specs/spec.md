@@ -75,10 +75,10 @@
 
 ```mermaid
 graph TD
-    User[User (Browser)] <-->|Websocket/HTTP| NG[NiceGUI App (FastAPI)]
+    User["User (Browser)"] <-->|Websocket/HTTP| NG["NiceGUI App (FastAPI)"]
     
     subgraph "Raspberry Pi 5"
-        NG -- Reads/Writes --> DB[(SQLite DB)]
+        NG -- Reads/Writes --> DB[("SQLite DB")]
         
         subgraph "Async Loop"
             Scheduler[APScheduler] -- Triggers --> Worker[News Worker]
