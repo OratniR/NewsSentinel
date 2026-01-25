@@ -28,6 +28,11 @@ def monitor_editor_page(monitor_id: str = None):
         .classes("w-full h-32")
         .props('placeholder="Describe what you are looking for..."')
     )
+    min_score_input = ui.slider(min=0, max=10, value=7).props(
+        'label-always color="green"'
+    )
+    ui.label("Notification Threshold (0-10)").classes("text-xs text-gray-400")
+
     preview_container = ui.column().classes("w-full mt-4 gap-4")
 
     async def load_monitor():
@@ -41,6 +46,7 @@ def monitor_editor_page(monitor_id: str = None):
                     name_input.value = monitor.name
                     query_input.value = monitor.rss_query
                     hypothesis_input.value = monitor.hypothesis
+                    min_score_input.value = monitor.min_score
         except ValueError:
             ui.notify("Invalid Monitor ID", type="negative")
 
@@ -57,12 +63,14 @@ def monitor_editor_page(monitor_id: str = None):
                 monitor.name = name_input.value
                 monitor.rss_query = query_input.value
                 monitor.hypothesis = hypothesis_input.value
+                monitor.min_score = int(min_score_input.value)
                 session.add(monitor)
             else:
                 monitor = Monitor(
                     name=name_input.value,
                     rss_query=query_input.value,
                     hypothesis=hypothesis_input.value,
+                    min_score=int(min_score_input.value),
                     is_active=True,
                 )
                 session.add(monitor)
@@ -140,6 +148,7 @@ def monitor_editor_page(monitor_id: str = None):
             name_input
             query_input
             hypothesis_input
+            min_score_input
 
             with ui.row().classes("mt-4 justify-between w-full"):
                 ui.button(
