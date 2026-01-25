@@ -83,7 +83,7 @@ def settings_page():
     async def login_google():
         # Trigger the OAuth flow
         # We need to redirect to /login which is handled by FastAPI
-        ui.open("/login")
+        ui.navigate.to("/login")
 
     with frame("Settings"):
         with ui.column().classes("w-full max-w-2xl mx-auto"):
@@ -106,9 +106,12 @@ def settings_page():
 
             with ui.tab_panels(tabs, value=key_tab).classes("w-full"):
                 with ui.tab_panel(key_tab):
-                    ui.label("Simple setup. Paste your key from AI Studio.").classes(
-                        "text-sm text-gray-400 mb-2"
+                    ui.label("Recommended: Use .env file for security.").classes(
+                        "text-sm text-green-400 mb-2 font-bold"
                     )
+                    ui.label(
+                        "If GOOGLE_API_KEY is set in .env, you can leave this empty."
+                    ).classes("text-sm text-gray-400 mb-2")
                     gemini_key_input
 
                 with ui.tab_panel(oauth_tab):
