@@ -1,6 +1,6 @@
 from nicegui import ui
-from sqlmodel import select
-from ..models import Monitor
+from sqlmodel import select, delete
+from ..models import Monitor, NotificationLog
 from ..database import async_session
 from .layout import frame
 import asyncio
@@ -14,6 +14,18 @@ async def toggle_monitor(monitor: Monitor):
         await session.refresh(monitor)
     ui.notify(f"Monitor {'activated' if monitor.is_active else 'paused'}")
     # Ideally refresh the UI card
+
+
+async def delete_monitor_task(monitor_id: int):
+    async with async_session() as session:
+        # Delete logs first (manual cascade)
+        await session.exec(
+            delete(NotificationLog).where(NotificationLog.monitor_id == monitor_id)
+        )
+        # Delete monitor
+        await session.exec(delete(Monitor).where(Monitor.id == monitor_id))
+        await session.commit()
+    ui.notify("Monitor deleted", type="positive")
 
 
 async def dashboard_page():
@@ -47,7 +59,7 @@ async def dashboard_page():
                             "text-xs text-gray-500 truncate w-full"
                         )
 
-                    with ui.row().classes("mt-4 justify-end w-full"):
+                    with ui.row().classes("mt-4 justify-end w-full gap-2"):
                         ui.button(
                             "Edit",
                             on_click=lambda m=monitor: ui.navigate.to(
@@ -64,8 +76,32 @@ async def dashboard_page():
                             on_click=lambda m=monitor: handle_toggle(m),
                         ).props("flat small")
 
+                        # Delete Button
+                        ui.button(
+                            icon="delete",
+                            color="red",
+                            on_click=lambda m=monitor: confirm_delete(m),
+                        ).props("flat small")
+
     async def handle_toggle(monitor):
         await toggle_monitor(monitor)
+        monitor_list.refresh()
+
+    def confirm_delete(monitor):
+        with ui.dialog() as dialog, ui.card():
+            ui.label(f"Delete monitor '{monitor.name}'?")
+            with ui.row().classes("w-full justify-end"):
+                ui.button("Cancel", on_click=dialog.close).props("flat")
+                ui.button(
+                    "Delete",
+                    color="red",
+                    on_click=lambda: do_delete(monitor.id, dialog),
+                )
+        dialog.open()
+
+    async def do_delete(monitor_id, dialog):
+        dialog.close()
+        await delete_monitor_task(monitor_id)
         monitor_list.refresh()
 
     with frame("Dashboard"):
