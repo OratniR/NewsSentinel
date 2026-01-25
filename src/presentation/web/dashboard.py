@@ -1,3 +1,4 @@
+from typing import Any
 from nicegui import ui
 from sqlmodel import select, delete
 from ..domain.models import Monitor, NotificationLog
@@ -84,11 +85,11 @@ async def dashboard_page() -> None:
                             on_click=lambda m=monitor: confirm_delete(m),
                         ).props("flat small")
 
-    async def handle_toggle(monitor) -> None:
+    async def handle_toggle(monitor: Monitor) -> None:
         await toggle_monitor(monitor)
-        monitor_list.refresh()  # type: ignore
+        monitor_list.refresh()
 
-    def confirm_delete(monitor) -> None:
+    def confirm_delete(monitor: Monitor) -> None:
         with ui.dialog() as dialog, ui.card():
             ui.label(f"Delete monitor '{monitor.name}'?")
             with ui.row().classes("w-full justify-end"):
@@ -100,16 +101,18 @@ async def dashboard_page() -> None:
                 )
         dialog.open()
 
-    async def do_delete(monitor_id, dialog) -> None:
+    async def do_delete(monitor_id: int | None, dialog: Any) -> None:
+        if monitor_id is None:
+            return
         dialog.close()
         await delete_monitor_task(monitor_id)
-        monitor_list.refresh()  # type: ignore
+        monitor_list.refresh()
 
     async def run_now() -> None:
         ui.notify("Starting manual run...")
         await check_news_job()
         ui.notify("Run completed", type="positive")
-        monitor_list.refresh()  # type: ignore
+        monitor_list.refresh()
 
     with frame("Dashboard"):
         with ui.row().classes("w-full justify-end mb-4"):

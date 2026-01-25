@@ -1,9 +1,10 @@
 from nicegui import ui
 from contextlib import contextmanager
+from typing import Iterator
 
 
 @contextmanager
-def frame(page_title: str):
+def frame(page_title: str) -> Iterator[None]:
     """
     Standard layout with Header, Left Drawer (Navigation), and Main Content.
     """

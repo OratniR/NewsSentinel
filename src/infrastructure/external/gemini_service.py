@@ -1,4 +1,4 @@
-import google.generativeai as genai  # type: ignore
+import google.generativeai as genai
 import os
 import json
 import asyncio
@@ -20,15 +20,15 @@ class GeminiService:
         if access_token:
             # OAuth Mode
             creds = Credentials(token=access_token)
-            genai.configure(credentials=creds)
-            self.model = genai.GenerativeModel(
+            genai.configure(credentials=creds)  # type: ignore[attr-defined]
+            self.model = genai.GenerativeModel(  # type: ignore[attr-defined]
                 self.model_name,
                 generation_config={"response_mime_type": "application/json"},
             )
         elif api_key:
             # API Key Mode
-            genai.configure(api_key=api_key)
-            self.model = genai.GenerativeModel(
+            genai.configure(api_key=api_key)  # type: ignore[attr-defined]
+            self.model = genai.GenerativeModel(  # type: ignore[attr-defined]
                 self.model_name,
                 generation_config={"response_mime_type": "application/json"},
             )
@@ -36,8 +36,8 @@ class GeminiService:
             # Try Env
             env_key = os.getenv("GOOGLE_API_KEY")
             if env_key:
-                genai.configure(api_key=env_key)
-                self.model = genai.GenerativeModel(
+                genai.configure(api_key=env_key)  # type: ignore[attr-defined]
+                self.model = genai.GenerativeModel(  # type: ignore[attr-defined]
                     self.model_name,
                     generation_config={"response_mime_type": "application/json"},
                 )

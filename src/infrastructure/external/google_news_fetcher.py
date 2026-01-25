@@ -1,4 +1,4 @@
-import feedparser  # type: ignore
+import feedparser
 import urllib.parse
 from typing import List, Dict
 import asyncio

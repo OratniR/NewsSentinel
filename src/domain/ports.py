@@ -20,5 +20,5 @@ class INotifier(ABC):
     @abstractmethod
     async def send_slack_notification(
         self, article: Dict[str, Any], relevance: Dict[str, Any], monitor_name: str
-    ):
+    ) -> None:
         pass

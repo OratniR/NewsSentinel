@@ -22,7 +22,7 @@ async def get_config_value(key: str, default: str | None = None) -> str | None:
         result = await session.exec(select(Setting).where(Setting.key == key))
         setting = result.first()
         if setting:
-            return setting.value
+            return str(setting.value)
 
         # Check specific env var mappings
         if key == "gemini_api_key":
