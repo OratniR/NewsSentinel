@@ -62,6 +62,7 @@ async def check_news_job():
 
                 new_logs = []
                 relevant_count = 0
+                duplicate_count = 0
 
                 for article in articles[:10]:  # Limit to top 10 to save API calls
                     # 4. Dedup
@@ -74,6 +75,7 @@ async def check_news_job():
                     existing = (await session.exec(existing_stmt)).first()
 
                     if existing:
+                        duplicate_count += 1
                         continue
 
                     # 5. Analyze
@@ -83,6 +85,11 @@ async def check_news_job():
 
                     score = analysis.get("score", 0)
                     reasoning = analysis.get("reasoning", "No reasoning provided")
+
+                    logging.info(
+                        f"Analyzed '{article['title']}' - Score: {score}/{monitor.min_score}"
+                    )
+
                     should_notify = (
                         analysis.get("notify", False) or score >= monitor.min_score
                     )
@@ -135,7 +142,7 @@ async def check_news_job():
                         new_logs.append(log_entry)
 
                 monitor.last_run_at = datetime.utcnow()
-                monitor.last_run_status = f"Success. Found {len(articles)} articles, {relevant_count} relevant."
+                monitor.last_run_status = f"Success. Found {len(articles)} articles, {relevant_count} new relevant. (Skipped {duplicate_count} dupes, Threshold: {monitor.min_score})"
                 session.add(monitor)
                 await session.commit()
 

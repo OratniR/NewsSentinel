@@ -53,12 +53,13 @@ async def dashboard_page():
                     ui.label(f"Query: {monitor.rss_query}").classes(
                         "text-sm text-gray-400"
                     )
+                    ui.label(f"Threshold: {monitor.min_score}/10").classes(
+                        "text-xs font-bold text-blue-400"
+                    )
 
                     with ui.row().classes("items-center gap-2 mt-2"):
                         status_text = monitor.last_run_status or "Never run"
-                        ui.label(status_text).classes(
-                            "text-xs text-gray-500 truncate w-full"
-                        )
+                        ui.label(status_text).classes("text-xs text-gray-500 w-full")
 
                     with ui.row().classes("mt-4 justify-end w-full gap-2"):
                         ui.button(
