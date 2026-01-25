@@ -4,6 +4,7 @@ from sqlmodel import select
 from datetime import datetime, timedelta
 import logging
 import os
+import asyncio
 
 from .database import async_session, engine
 from .models import Monitor, NotificationLog, Setting
@@ -13,7 +14,7 @@ from .services.notification_service import NotificationService
 
 # Global scheduler instance
 scheduler = AsyncIOScheduler()
-
+is_job_running = False
 
 async def get_config_value(key: str, default: str = None) -> str:
     async with async_session() as session:
@@ -21,13 +22,25 @@ async def get_config_value(key: str, default: str = None) -> str:
         setting = result.first()
         if setting:
             return setting.value
+        
+        # Check specific env var mappings
+        if key == "gemini_api_key":
+            return os.getenv("GOOGLE_API_KEY") or os.getenv("GEMINI_API_KEY")
+            
         return os.getenv(key.upper(), default)
 
 
 async def check_news_job():
-    logging.info("Starting check_news_job...")
+    global is_job_running
+    if is_job_running:
+        logging.warning("Job already running. Skipping overlap.")
+        return
 
-    # 1. Load Configurations
+    is_job_running = True
+    try:
+        logging.info("Starting check_news_job...")
+        
+        # 1. Load Configurations
     gemini_key = await get_config_value("gemini_api_key")
     # Fallback to GOOGLE_API_KEY if GEMINI_API_KEY is not set
     if not gemini_key:
@@ -141,6 +154,12 @@ async def check_news_job():
                         session.add(log_entry)
                         new_logs.append(log_entry)
 
+                    # Rate Limit Protection (Free Tier: 5 RPM)
+                    # Sleep 15s between requests to stay safe.
+                    # This blocks only this background job, not the main thread.
+                    logging.info("Sleeping 15s to respect rate limit...")
+                    await asyncio.sleep(15)
+
                 monitor.last_run_at = datetime.utcnow()
                 monitor.last_run_status = f"Success. Found {len(articles)} articles, {relevant_count} new relevant. (Skipped {duplicate_count} dupes, Threshold: {monitor.min_score})"
                 session.add(monitor)
@@ -151,6 +170,8 @@ async def check_news_job():
                 monitor.last_run_status = f"Failed: {str(e)}"
                 session.add(monitor)
                 await session.commit()
+    finally:
+        is_job_running = False
 
 
 def start_scheduler():

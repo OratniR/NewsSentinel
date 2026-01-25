@@ -1,9 +1,11 @@
 import google.generativeai as genai
 import os
 import json
+import asyncio
 from typing import Dict, Any, Optional
 import logging
 from google.oauth2.credentials import Credentials
+from google.api_core import exceptions
 
 
 class GeminiService:
@@ -77,14 +79,56 @@ Return JSON:
   "notify": bool  // True if score >= 7
 }}
 """
-        try:
-            response = await self.model.generate_content_async(prompt)
-            result = json.loads(response.text)
-            return result
-        except Exception as e:
-            logging.error(f"AI Analysis failed: {e}")
-            return {
-                "score": 0,
-                "reasoning": f"Analysis failed: {str(e)}",
-                "notify": False,
-            }
+        max_retries = 3
+        base_delay = 2
+
+        for attempt in range(max_retries):
+            try:
+                response = await self.model.generate_content_async(prompt)
+
+                # Safe access to text
+                try:
+                    result = json.loads(response.text)
+                    return result
+                except ValueError:
+                    # Often happens if blocked by safety filters or empty response
+                    reason = "Unknown"
+                    if response.candidates:
+                        reason = (
+                            f"Finish Reason: {response.candidates[0].finish_reason}"
+                        )
+
+                    logging.warning(f"Gemini returned invalid/empty response. {reason}")
+                    return {
+                        "score": 0,
+                        "reasoning": f"AI response blocked or empty ({reason})",
+                        "notify": False,
+                    }
+
+            except exceptions.ResourceExhausted as e:
+                # 429 Error
+                if attempt == max_retries - 1:
+                    logging.error(f"Quota exceeded after {max_retries} retries: {e}")
+                    return {
+                        "score": 0,
+                        "reasoning": "Rate limit exceeded (Quota)",
+                        "notify": False,
+                    }
+
+                wait_time = base_delay * (2**attempt)
+                logging.warning(f"Quota exceeded (429). Retrying in {wait_time}s...")
+                await asyncio.sleep(wait_time)
+
+            except Exception as e:
+                logging.error(f"AI Analysis failed: {e}")
+                return {
+                    "score": 0,
+                    "reasoning": f"Analysis failed: {str(e)}",
+                    "notify": False,
+                }
+
+        return {
+            "score": 0,
+            "reasoning": "Max retries exceeded",
+            "notify": False,
+        }
