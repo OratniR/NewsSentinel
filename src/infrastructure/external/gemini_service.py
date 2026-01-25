@@ -2,7 +2,7 @@ import google.generativeai as genai
 import os
 import json
 import asyncio
-from typing import Dict, Any
+from typing import Dict, Any, Optional, cast
 import logging
 from google.oauth2.credentials import Credentials
 from google.api_core import exceptions
@@ -16,10 +16,11 @@ class GeminiService:
         model_name: str = "gemini-1.5-flash",
     ) -> None:
         self.model_name = model_name
+        self.model: Optional[Any] = None
 
         if access_token:
             # OAuth Mode
-            creds = Credentials(token=access_token)
+            creds = Credentials(token=access_token)  # type: ignore[no-untyped-call]
             genai.configure(credentials=creds)  # type: ignore[attr-defined]
             self.model = genai.GenerativeModel(  # type: ignore[attr-defined]
                 self.model_name,
@@ -89,7 +90,7 @@ Return JSON:
                 # Safe access to text
                 try:
                     result = json.loads(response.text)
-                    return result
+                    return cast(Dict[str, Any], result)
                 except ValueError:
                     # Often happens if blocked by safety filters or empty response
                     reason = "Unknown"
