@@ -16,7 +16,7 @@ async def toggle_monitor(monitor: Monitor):
     # Ideally refresh the UI card
 
 
-def dashboard_page():
+async def dashboard_page():
     @ui.refreshable
     async def monitor_list():
         async with async_session() as session:
@@ -25,7 +25,7 @@ def dashboard_page():
 
         if not monitors:
             ui.label("No monitors found. Create one!").classes("text-xl text-gray-500")
-            ui.button("Create Monitor", on_click=lambda: ui.open("/monitor/new"))
+            ui.button("Create Monitor", on_click=lambda: ui.navigate.to("/monitor/new"))
             return
 
         with ui.grid(columns=3).classes("w-full gap-4"):
@@ -50,7 +50,9 @@ def dashboard_page():
                     with ui.row().classes("mt-4 justify-end w-full"):
                         ui.button(
                             "Edit",
-                            on_click=lambda m=monitor: ui.open(f"/monitor/{m.id}"),
+                            on_click=lambda m=monitor: ui.navigate.to(
+                                f"/monitor/{m.id}"
+                            ),
                         ).props("flat small")
 
                         # Toggle Button
@@ -68,4 +70,4 @@ def dashboard_page():
 
     with frame("Dashboard"):
         # ui.label('Active Monitors').classes('text-2xl mb-4')
-        monitor_list()
+        await monitor_list()
