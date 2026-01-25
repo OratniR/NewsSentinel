@@ -76,7 +76,7 @@ def monitor_editor_page(monitor_id: str = None):
                 session.add(monitor)
             await session.commit()
             ui.notify("Monitor Saved!", type="positive")
-            ui.open("/")
+            ui.navigate.to("/")
 
     async def run_preview():
         preview_container.clear()

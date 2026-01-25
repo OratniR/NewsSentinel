@@ -8,6 +8,7 @@ class Monitor(SQLModel, table=True):
     name: str
     rss_query: str
     hypothesis: str
+    min_score: int = Field(default=7)
     is_active: bool = Field(default=True)
     last_run_at: Optional[datetime] = None
     last_run_status: Optional[str] = None

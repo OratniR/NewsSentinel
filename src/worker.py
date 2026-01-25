@@ -29,6 +29,10 @@ async def check_news_job():
 
     # 1. Load Configurations
     gemini_key = await get_config_value("gemini_api_key")
+    # Fallback to GOOGLE_API_KEY if GEMINI_API_KEY is not set
+    if not gemini_key:
+        gemini_key = os.getenv("GOOGLE_API_KEY")
+
     access_token = await get_config_value("google_access_token")
     model_name = await get_config_value("gemini_model", "gemini-1.5-flash")
 
@@ -79,7 +83,9 @@ async def check_news_job():
 
                     score = analysis.get("score", 0)
                     reasoning = analysis.get("reasoning", "No reasoning provided")
-                    should_notify = analysis.get("notify", False) or score >= 7
+                    should_notify = (
+                        analysis.get("notify", False) or score >= monitor.min_score
+                    )
 
                     # 6. Notify & Log
                     if should_notify:
