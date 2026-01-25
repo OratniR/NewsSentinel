@@ -4,6 +4,7 @@ from ..models import Monitor, NotificationLog
 from ..database import async_session
 from .layout import frame
 import asyncio
+from ..worker import check_news_job
 
 
 async def toggle_monitor(monitor: Monitor):
@@ -104,6 +105,15 @@ async def dashboard_page():
         await delete_monitor_task(monitor_id)
         monitor_list.refresh()
 
+    async def run_now():
+        ui.notify("Starting manual run...")
+        await check_news_job()
+        ui.notify("Run completed", type="positive")
+        monitor_list.refresh()
+
     with frame("Dashboard"):
-        # ui.label('Active Monitors').classes('text-2xl mb-4')
+        with ui.row().classes("w-full justify-end mb-4"):
+            ui.button("Run Analysis Now", icon="play_circle", on_click=run_now).props(
+                "outline"
+            )
         await monitor_list()

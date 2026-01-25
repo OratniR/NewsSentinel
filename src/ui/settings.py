@@ -4,6 +4,7 @@ from ..models import Setting
 from ..database import async_session
 from .layout import frame
 from ..services.auth_service import oauth, register_oauth
+from ..services.notification_service import NotificationService
 
 
 def settings_page():
@@ -85,6 +86,19 @@ def settings_page():
         # We need to redirect to /login which is handled by FastAPI
         ui.navigate.to("/login")
 
+    async def test_webhook():
+        url = slack_webhook_input.value
+        if not url:
+            ui.notify("Please enter/save a Webhook URL first", type="warning")
+            return
+
+        notifier = NotificationService(webhook_url=url)
+        success, msg = await notifier.send_test_message()
+        if success:
+            ui.notify(msg, type="positive")
+        else:
+            ui.notify(msg, type="negative")
+
     with frame("Settings"):
         with ui.column().classes("w-full max-w-2xl mx-auto"):
             ui.label("Configuration").classes("text-2xl font-bold mb-6")
@@ -127,5 +141,13 @@ def settings_page():
             ui.button(
                 "Save Configuration", on_click=save_settings, icon="save"
             ).classes("mt-8 w-full")
+
+            with ui.row().classes("w-full justify-center mt-4"):
+                ui.button(
+                    "Test Slack Webhook",
+                    on_click=test_webhook,
+                    icon="send",
+                    color="secondary",
+                ).props("outline")
 
     ui.timer(0.1, load_settings, once=True)
