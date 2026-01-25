@@ -21,10 +21,10 @@ async def delete_monitor_task(monitor_id: int) -> None:
     async with async_session() as session:
         # Delete logs first (manual cascade)
         await session.exec(
-            delete(NotificationLog).where(NotificationLog.monitor_id == monitor_id)
+            delete(NotificationLog).where(NotificationLog.monitor_id == monitor_id)  # type: ignore[arg-type]
         )
         # Delete monitor
-        await session.exec(delete(Monitor).where(Monitor.id == monitor_id))
+        await session.exec(delete(Monitor).where(Monitor.id == monitor_id))  # type: ignore[arg-type]
         await session.commit()
     ui.notify("Monitor deleted", type="positive")
 

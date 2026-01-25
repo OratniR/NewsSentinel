@@ -141,7 +141,7 @@ def monitor_editor_page(monitor_id: str | None = None) -> None:
                             "green" if score >= 7 else "orange" if score >= 4 else "red"
                         )
                         ui.badge(f"Score: {score}/10", color=color).classes("text-lg")
-                        ui.label(analysis.get("reasoning")).classes(
+                        ui.label(str(analysis.get("reasoning", ""))).classes(
                             "italic text-gray-300"
                         )
 
