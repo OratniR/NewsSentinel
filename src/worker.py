@@ -34,7 +34,7 @@ async def check_news_job():
         gemini_key = os.getenv("GOOGLE_API_KEY")
 
     access_token = await get_config_value("google_access_token")
-    model_name = await get_config_value("gemini_model", "gemini-1.5-flash")
+    model_name = await get_config_value("gemini_model", "gemini-2.5-flash")
 
     webhook_url = await get_config_value("slack_webhook_url")
 
