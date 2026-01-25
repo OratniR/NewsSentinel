@@ -27,10 +27,11 @@ def settings_page():
     # Model Selection
     model_select = ui.select(
         options=[
+            "gemini-3.0-pro",
+            "gemini-3.0-flash",
             "gemini-2.0-flash-exp",
-            "gemini-1.5-flash",
             "gemini-1.5-pro",
-            "gemini-1.0-pro",
+            "gemini-1.5-flash",
         ],
         label="Gemini Model",
     ).classes("w-full")
@@ -47,7 +48,7 @@ def settings_page():
             client_id_input.value = await get_val("google_client_id")
             client_secret_input.value = await get_val("google_client_secret")
             slack_webhook_input.value = await get_val("slack_webhook_url")
-            model_select.value = await get_val("gemini_model") or "gemini-2.0-flash-exp"
+            model_select.value = await get_val("gemini_model") or "gemini-3.0-flash"
 
     async def save_settings():
         async with async_session() as session:
