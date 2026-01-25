@@ -93,7 +93,7 @@ def monitor_editor_page(monitor_id: str = None):
         # 2. Analyze top 3
         api_key = await get_config("gemini_api_key", os.getenv("GOOGLE_API_KEY"))
         access_token = await get_config("google_access_token")
-        model_name = await get_config("gemini_model", "gemini-1.5-flash")
+        model_name = await get_config("gemini_model", "gemini-2.0-flash-exp")
 
         ai = GeminiService(
             api_key=api_key, access_token=access_token, model_name=model_name
