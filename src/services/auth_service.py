@@ -2,7 +2,7 @@ from authlib.integrations.starlette_client import OAuth
 from starlette.config import Config
 from starlette.middleware.sessions import SessionMiddleware
 from nicegui import app
-from .database import async_session
+from ..database import async_session
 from sqlmodel import select
 from ..models import Setting
 import os

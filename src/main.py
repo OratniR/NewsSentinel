@@ -83,7 +83,7 @@ def main():
     # Try registering oauth on startup (if creds exist in env)
     app.on_startup(register_oauth)
 
-    ui.run(title="NewsSentinel", port=8080, dark=True, show=False, reload=True)
+    ui.run(title="NewsSentinel", port=8081, dark=True, show=False, reload=True)
 
 
 if __name__ in {"__main__", "__mp_main__"}:

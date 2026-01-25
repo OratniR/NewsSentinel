@@ -17,7 +17,7 @@ Automated market intelligence system for Raspberry Pi.
 
 2. **Run the App**
    ```bash
-   python src/main.py
+   python -m src.main
    ```
    Access the dashboard at `http://localhost:8080`.
 
