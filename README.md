@@ -8,7 +8,33 @@ Automated market intelligence system for Raspberry Pi.
 - **Dashboard**: Simple web UI to manage monitors and view status.
 - **Notifications**: Slack integration for high-relevance alerts.
 
-## Setup
+## Deployment (Docker)
+
+This project is optimized for Raspberry Pi 5 deployment using Docker.
+
+1. **Install Docker** on your Raspberry Pi.
+2. **Clone the repository**:
+   ```bash
+   git clone https://github.com/OratniR/NewsSentinel.git
+   cd NewsSentinel
+   ```
+3. **Configure Environment**:
+   Create a `.env` file to configure keys and **Ports**:
+   ```bash
+   APP_PORT=8090  # Change if 8080 is occupied
+   GOOGLE_API_KEY=your_key
+   ```
+   Or edit `docker-compose.yml` directly.
+
+4. **Run with Docker Compose**:
+   ```bash
+   docker compose up -d --build
+   ```
+
+5. **Access**:
+   Open `http://<raspberry-pi-ip>:<APP_PORT>`.
+
+## Setup (Local Development)
 
 1. **Install Dependencies**
    ```bash
