@@ -77,6 +77,9 @@ def config_page() -> None:
     settings_page()
 
 
+import os
+
+
 def main() -> None:
     async def bootstrap() -> None:
         # 1. Initialize DB first
@@ -90,7 +93,17 @@ def main() -> None:
 
     app.on_startup(bootstrap)
 
-    ui.run(title="NewsSentinel", port=8081, dark=True, show=False, reload=True)
+    port = int(os.getenv("PORT", "8080"))
+    reload = os.getenv("NICEGUI_RELOAD", "false").lower() == "true"
+
+    ui.run(
+        title="NewsSentinel",
+        host="0.0.0.0",
+        port=port,
+        dark=True,
+        show=False,
+        reload=reload,
+    )
 
 
 if __name__ in {"__main__", "__mp_main__"}:
