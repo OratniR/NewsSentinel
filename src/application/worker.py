@@ -1,13 +1,14 @@
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from apscheduler.triggers.interval import IntervalTrigger
 from sqlmodel import select
-from datetime import datetime
+from datetime import datetime, timezone
 import logging
 import os
 import asyncio
 
 from src.infrastructure.persistence.database import async_session
 from src.domain.models import Monitor, NotificationLog, Setting
+from src.domain.rules import should_trigger_notification
 from src.infrastructure.external.google_news_fetcher import GoogleNewsFetcher
 from src.infrastructure.external.gemini_service import GeminiService
 from src.infrastructure.external.slack_notifier import NotificationService
@@ -106,11 +107,12 @@ async def check_news_job() -> None:
                             f"Analyzed '{article['title']}' - Score: {score}/{monitor.min_score}"
                         )
 
-                        should_notify = (
-                            analysis.get("notify", False) or score >= monitor.min_score
+                        should_notify = should_trigger_notification(
+                            analysis, monitor.min_score
                         )
 
                         # 6. Notify & Log
+
                         if should_notify:
                             await notification_service.send_slack_notification(
                                 article, analysis, monitor.name
@@ -163,7 +165,7 @@ async def check_news_job() -> None:
                         logging.info("Sleeping 15s to respect rate limit...")
                         await asyncio.sleep(15)
 
-                    monitor.last_run_at = datetime.utcnow()
+                    monitor.last_run_at = datetime.now(timezone.utc)
                     monitor.last_run_status = f"Success. Found {len(articles)} articles, {relevant_count} new relevant. (Skipped {duplicate_count} dupes, Threshold: {monitor.min_score})"
                     session.add(monitor)
                     await session.commit()
