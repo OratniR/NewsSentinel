@@ -33,9 +33,6 @@ RUN pip install --no-cache-dir --upgrade pip && \
 # Copy the rest of the application
 COPY src/ src/
 
-# Expose port 8080 (NiceGUI default)
-EXPOSE 8080
-
 # Define volume for SQLite database persistence
 VOLUME ["/app/data"]
 
@@ -46,4 +43,5 @@ ENV DB_URL="sqlite+aiosqlite:////app/data/news_sentinel.db"
 RUN mkdir -p /app/data
 
 # Run the application
+# Use shell form to allow variable expansion if needed, but python -m is preferred
 CMD ["python", "-m", "src.main"]

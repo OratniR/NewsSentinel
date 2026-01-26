@@ -19,9 +19,10 @@ This project is optimized for Raspberry Pi 5 deployment using Docker.
    cd NewsSentinel
    ```
 3. **Configure Environment**:
-   Create a `.env` file (optional, or pass via docker-compose):
+   Create a `.env` file to configure keys and **Ports**:
    ```bash
-   cp .env.example .env  # if available
+   APP_PORT=8090  # Change if 8080 is occupied
+   GOOGLE_API_KEY=your_key
    ```
    Or edit `docker-compose.yml` directly.
 
@@ -31,7 +32,7 @@ This project is optimized for Raspberry Pi 5 deployment using Docker.
    ```
 
 5. **Access**:
-   Open `http://<raspberry-pi-ip>:8080`.
+   Open `http://<raspberry-pi-ip>:<APP_PORT>`.
 
 ## Setup (Local Development)
 
