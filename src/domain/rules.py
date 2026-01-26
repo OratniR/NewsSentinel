@@ -1,4 +1,7 @@
-def should_trigger_notification(analysis: dict, min_score: int) -> bool:
+from typing import Any
+
+
+def should_trigger_notification(analysis: dict[str, Any], min_score: int) -> bool:
     """
     Determines if a notification should be sent based on the analysis and monitor configuration.
 
@@ -9,7 +12,7 @@ def should_trigger_notification(analysis: dict, min_score: int) -> bool:
     Returns:
         bool: True if notification should be sent, False otherwise.
     """
-    score = analysis.get("score", 0)
-    explicit_notify = analysis.get("notify", False)
+    score: int = analysis.get("score", 0)
+    explicit_notify: bool = analysis.get("notify", False)
 
     return explicit_notify or score >= min_score
