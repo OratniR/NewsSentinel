@@ -1,6 +1,10 @@
 from typing import Optional
-from datetime import datetime
+from datetime import datetime, timezone
 from sqlmodel import SQLModel, Field
+
+
+def utc_now() -> datetime:
+    return datetime.now(timezone.utc)
 
 
 class Monitor(SQLModel, table=True):
@@ -12,7 +16,7 @@ class Monitor(SQLModel, table=True):
     is_active: bool = Field(default=True)
     last_run_at: Optional[datetime] = None
     last_run_status: Optional[str] = None
-    created_at: datetime = Field(default_factory=datetime.utcnow)
+    created_at: datetime = Field(default_factory=utc_now)
 
 
 class NotificationLog(SQLModel, table=True):
@@ -23,7 +27,7 @@ class NotificationLog(SQLModel, table=True):
     relevance_score: int
     reasoning: str
     published_at: Optional[datetime] = None
-    created_at: datetime = Field(default_factory=datetime.utcnow)
+    created_at: datetime = Field(default_factory=utc_now)
 
 
 class Setting(SQLModel, table=True):

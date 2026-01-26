@@ -1,16 +1,20 @@
 from nicegui import ui, app
 from dotenv import load_dotenv
-import os
 from fastapi import Request
 from fastapi.responses import RedirectResponse
+from typing import Any
 
-from .database import init_db, async_session
-from .models import Setting
-from .worker import start_scheduler
-from .ui.dashboard import dashboard_page
-from .ui.monitor_editor import monitor_editor_page
-from .ui.settings import settings_page
-from .services.auth_service import init_session_middleware, register_oauth, oauth
+from .infrastructure.persistence.database import init_db, async_session
+from .domain.models import Setting
+from .application.worker import start_scheduler
+from .presentation.web.dashboard import dashboard_page
+from .presentation.web.monitor_editor import monitor_editor_page
+from .presentation.web.settings import settings_page
+from .infrastructure.external.auth_service import (
+    init_session_middleware,
+    register_oauth,
+    oauth,
+)
 
 load_dotenv()
 
@@ -19,7 +23,7 @@ init_session_middleware()
 
 
 @app.get("/login")
-async def login(request: Request):
+async def login(request: Request) -> Any:
     # Ensure OAuth is registered
     if not await register_oauth():
         return "Error: Google Client ID/Secret not configured in Settings."
@@ -29,7 +33,7 @@ async def login(request: Request):
 
 
 @app.get("/auth")
-async def auth(request: Request):
+async def auth(request: Request) -> Any:
     try:
         token = await oauth.google.authorize_access_token(request)
     except Exception as error:
@@ -54,34 +58,37 @@ async def auth(request: Request):
 
 
 @ui.page("/")
-def index_page():
-    dashboard_page()
+async def index_page() -> None:
+    await dashboard_page()
 
 
 @ui.page("/monitor/new")
-def new_monitor_page():
+def new_monitor_page() -> None:
     monitor_editor_page(monitor_id=None)
 
 
 @ui.page("/monitor/{monitor_id}")
-def edit_monitor_page(monitor_id: str):
+def edit_monitor_page(monitor_id: str) -> None:
     monitor_editor_page(monitor_id=monitor_id)
 
 
 @ui.page("/settings")
-def config_page():
+def config_page() -> None:
     settings_page()
 
 
-def main():
-    # Initialize DB on startup
-    app.on_startup(init_db)
+def main() -> None:
+    async def bootstrap() -> None:
+        # 1. Initialize DB first
+        await init_db()
 
-    # Start Scheduler on startup
-    app.on_startup(start_scheduler)
+        # 2. Start Scheduler
+        start_scheduler()
 
-    # Try registering oauth on startup (if creds exist in env)
-    app.on_startup(register_oauth)
+        # 3. Register OAuth (depends on DB if it checks for existing config)
+        await register_oauth()
+
+    app.on_startup(bootstrap)
 
     ui.run(title="NewsSentinel", port=8081, dark=True, show=False, reload=True)
 

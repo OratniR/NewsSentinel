@@ -1,28 +1,29 @@
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from apscheduler.triggers.interval import IntervalTrigger
 from sqlmodel import select
-from datetime import datetime, timedelta
+from datetime import datetime, timezone
 import logging
 import os
 import asyncio
 
-from .database import async_session, engine
-from .models import Monitor, NotificationLog, Setting
-from .services.news_fetcher import GoogleNewsFetcher
-from .services.ai_service import GeminiService
-from .services.notification_service import NotificationService
+from src.infrastructure.persistence.database import async_session
+from src.domain.models import Monitor, NotificationLog, Setting
+from src.domain.rules import should_trigger_notification
+from src.infrastructure.external.google_news_fetcher import GoogleNewsFetcher
+from src.infrastructure.external.gemini_service import GeminiService
+from src.infrastructure.external.slack_notifier import NotificationService
 
 # Global scheduler instance
 scheduler = AsyncIOScheduler()
 is_job_running = False
 
 
-async def get_config_value(key: str, default: str = None) -> str:
+async def get_config_value(key: str, default: str | None = None) -> str | None:
     async with async_session() as session:
         result = await session.exec(select(Setting).where(Setting.key == key))
         setting = result.first()
         if setting:
-            return setting.value
+            return str(setting.value)
 
         # Check specific env var mappings
         if key == "gemini_api_key":
@@ -31,7 +32,7 @@ async def get_config_value(key: str, default: str = None) -> str:
         return os.getenv(key.upper(), default)
 
 
-async def check_news_job():
+async def check_news_job() -> None:
     global is_job_running
     if is_job_running:
         logging.warning("Job already running. Skipping overlap.")
@@ -57,14 +58,16 @@ async def check_news_job():
             return
 
         ai_service = GeminiService(
-            api_key=gemini_key, access_token=access_token, model_name=model_name
+            api_key=gemini_key,
+            access_token=access_token,
+            model_name=model_name or "gemini-2.5-flash",
         )
         notification_service = NotificationService(webhook_url=webhook_url)
         news_fetcher = GoogleNewsFetcher()
 
         async with async_session() as session:
             # 2. Get Active Monitors
-            statement = select(Monitor).where(Monitor.is_active == True)
+            statement = select(Monitor).where(Monitor.is_active)
             monitors = (await session.exec(statement)).all()
 
             for monitor in monitors:
@@ -104,11 +107,12 @@ async def check_news_job():
                             f"Analyzed '{article['title']}' - Score: {score}/{monitor.min_score}"
                         )
 
-                        should_notify = (
-                            analysis.get("notify", False) or score >= monitor.min_score
+                        should_notify = should_trigger_notification(
+                            analysis, monitor.min_score
                         )
 
                         # 6. Notify & Log
+
                         if should_notify:
                             await notification_service.send_slack_notification(
                                 article, analysis, monitor.name
@@ -161,7 +165,7 @@ async def check_news_job():
                         logging.info("Sleeping 15s to respect rate limit...")
                         await asyncio.sleep(15)
 
-                    monitor.last_run_at = datetime.utcnow()
+                    monitor.last_run_at = datetime.now(timezone.utc)
                     monitor.last_run_status = f"Success. Found {len(articles)} articles, {relevant_count} new relevant. (Skipped {duplicate_count} dupes, Threshold: {monitor.min_score})"
                     session.add(monitor)
                     await session.commit()
@@ -175,7 +179,7 @@ async def check_news_job():
         is_job_running = False
 
 
-def start_scheduler():
+def start_scheduler() -> None:
     if not scheduler.running:
         scheduler.add_job(
             check_news_job,

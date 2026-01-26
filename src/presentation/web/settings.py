@@ -1,16 +1,14 @@
-from nicegui import ui, app
+from nicegui import ui
 from sqlmodel import select
-from ..models import Setting
-from ..database import async_session
+from src.domain.models import Setting
+from src.infrastructure.persistence.database import async_session
 from .layout import frame
-from ..services.auth_service import oauth, register_oauth
-from ..services.notification_service import NotificationService
+from src.infrastructure.external.auth_service import register_oauth
+from src.infrastructure.external.slack_notifier import NotificationService
 
 
-def settings_page():
+def settings_page() -> None:
     # UI Elements
-    api_key_card = ui.card().classes("w-full p-4 mb-4")
-    oauth_card = ui.card().classes("w-full p-4 mb-4")
 
     gemini_key_input = (
         ui.input("Gemini API Key (Option 1)").classes("w-full").props('type="password"')
@@ -37,10 +35,10 @@ def settings_page():
         label="Gemini Model",
     ).classes("w-full")
 
-    async def load_settings():
+    async def load_settings() -> None:
         async with async_session() as session:
             # Helper
-            async def get_val(k):
+            async def get_val(k: str) -> str | None:
                 r = await session.exec(select(Setting).where(Setting.key == k))
                 s = r.first()
                 return s.value if s else None
@@ -51,7 +49,7 @@ def settings_page():
             slack_webhook_input.value = await get_val("slack_webhook_url")
             model_select.value = await get_val("gemini_model") or "gemini-2.5-flash"
 
-    async def save_settings():
+    async def save_settings() -> None:
         async with async_session() as session:
             # Upsert
             settings_map = {
@@ -81,12 +79,12 @@ def settings_page():
 
             ui.notify("Settings Saved!", type="positive")
 
-    async def login_google():
+    async def login_google() -> None:
         # Trigger the OAuth flow
         # We need to redirect to /login which is handled by FastAPI
         ui.navigate.to("/login")
 
-    async def test_webhook():
+    async def test_webhook() -> None:
         url = slack_webhook_input.value
         if not url:
             ui.notify("Please enter/save a Webhook URL first", type="warning")

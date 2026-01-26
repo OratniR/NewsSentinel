@@ -1,10 +1,9 @@
 from authlib.integrations.starlette_client import OAuth
-from starlette.config import Config
 from starlette.middleware.sessions import SessionMiddleware
 from nicegui import app
-from ..database import async_session
+from src.infrastructure.persistence.database import async_session
 from sqlmodel import select
-from ..models import Setting
+from src.domain.models import Setting
 import os
 
 # We need a secret key for session
@@ -14,7 +13,7 @@ SECRET_KEY = os.getenv("APP_SECRET_KEY", "news_sentinel_secret_key_12345")
 oauth = OAuth()
 
 
-async def register_oauth():
+async def register_oauth() -> bool:
     # Load credentials from DB or Env
     client_id = os.getenv("GOOGLE_CLIENT_ID")
     client_secret = os.getenv("GOOGLE_CLIENT_SECRET")
@@ -50,5 +49,5 @@ async def register_oauth():
     return False
 
 
-def init_session_middleware():
+def init_session_middleware() -> None:
     app.add_middleware(SessionMiddleware, secret_key=SECRET_KEY)

@@ -1,13 +1,13 @@
+from typing import Any
 from nicegui import ui
 from sqlmodel import select, delete
-from ..models import Monitor, NotificationLog
-from ..database import async_session
+from src.domain.models import Monitor, NotificationLog
+from src.infrastructure.persistence.database import async_session
 from .layout import frame
-import asyncio
-from ..worker import check_news_job
+from src.application.worker import check_news_job
 
 
-async def toggle_monitor(monitor: Monitor):
+async def toggle_monitor(monitor: Monitor) -> None:
     monitor.is_active = not monitor.is_active
     async with async_session() as session:
         session.add(monitor)
@@ -17,21 +17,21 @@ async def toggle_monitor(monitor: Monitor):
     # Ideally refresh the UI card
 
 
-async def delete_monitor_task(monitor_id: int):
+async def delete_monitor_task(monitor_id: int) -> None:
     async with async_session() as session:
         # Delete logs first (manual cascade)
         await session.exec(
-            delete(NotificationLog).where(NotificationLog.monitor_id == monitor_id)
+            delete(NotificationLog).where(NotificationLog.monitor_id == monitor_id)  # type: ignore[arg-type]
         )
         # Delete monitor
-        await session.exec(delete(Monitor).where(Monitor.id == monitor_id))
+        await session.exec(delete(Monitor).where(Monitor.id == monitor_id))  # type: ignore[arg-type]
         await session.commit()
     ui.notify("Monitor deleted", type="positive")
 
 
-async def dashboard_page():
+async def dashboard_page() -> None:
     @ui.refreshable
-    async def monitor_list():
+    async def monitor_list() -> None:
         async with async_session() as session:
             result = await session.exec(select(Monitor))
             monitors = result.all()
@@ -85,11 +85,11 @@ async def dashboard_page():
                             on_click=lambda m=monitor: confirm_delete(m),
                         ).props("flat small")
 
-    async def handle_toggle(monitor):
+    async def handle_toggle(monitor: Monitor) -> None:
         await toggle_monitor(monitor)
         monitor_list.refresh()
 
-    def confirm_delete(monitor):
+    def confirm_delete(monitor: Monitor) -> None:
         with ui.dialog() as dialog, ui.card():
             ui.label(f"Delete monitor '{monitor.name}'?")
             with ui.row().classes("w-full justify-end"):
@@ -101,12 +101,14 @@ async def dashboard_page():
                 )
         dialog.open()
 
-    async def do_delete(monitor_id, dialog):
+    async def do_delete(monitor_id: int | None, dialog: Any) -> None:
+        if monitor_id is None:
+            return
         dialog.close()
         await delete_monitor_task(monitor_id)
         monitor_list.refresh()
 
-    async def run_now():
+    async def run_now() -> None:
         ui.notify("Starting manual run...")
         await check_news_job()
         ui.notify("Run completed", type="positive")

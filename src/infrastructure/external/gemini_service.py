@@ -2,7 +2,7 @@ import google.generativeai as genai
 import os
 import json
 import asyncio
-from typing import Dict, Any, Optional
+from typing import Dict, Any, Optional, cast
 import logging
 from google.oauth2.credentials import Credentials
 from google.api_core import exceptions
@@ -11,24 +11,25 @@ from google.api_core import exceptions
 class GeminiService:
     def __init__(
         self,
-        api_key: str = None,
-        access_token: str = None,
+        api_key: str | None = None,
+        access_token: str | None = None,
         model_name: str = "gemini-1.5-flash",
-    ):
+    ) -> None:
         self.model_name = model_name
+        self.model: Optional[Any] = None
 
         if access_token:
             # OAuth Mode
-            creds = Credentials(token=access_token)
-            genai.configure(credentials=creds)
-            self.model = genai.GenerativeModel(
+            creds = Credentials(token=access_token)  # type: ignore[no-untyped-call]
+            genai.configure(credentials=creds)  # type: ignore[attr-defined]
+            self.model = genai.GenerativeModel(  # type: ignore[attr-defined]
                 self.model_name,
                 generation_config={"response_mime_type": "application/json"},
             )
         elif api_key:
             # API Key Mode
-            genai.configure(api_key=api_key)
-            self.model = genai.GenerativeModel(
+            genai.configure(api_key=api_key)  # type: ignore[attr-defined]
+            self.model = genai.GenerativeModel(  # type: ignore[attr-defined]
                 self.model_name,
                 generation_config={"response_mime_type": "application/json"},
             )
@@ -36,8 +37,8 @@ class GeminiService:
             # Try Env
             env_key = os.getenv("GOOGLE_API_KEY")
             if env_key:
-                genai.configure(api_key=env_key)
-                self.model = genai.GenerativeModel(
+                genai.configure(api_key=env_key)  # type: ignore[attr-defined]
+                self.model = genai.GenerativeModel(  # type: ignore[attr-defined]
                     self.model_name,
                     generation_config={"response_mime_type": "application/json"},
                 )
@@ -89,7 +90,7 @@ Return JSON:
                 # Safe access to text
                 try:
                     result = json.loads(response.text)
-                    return result
+                    return cast(Dict[str, Any], result)
                 except ValueError:
                     # Often happens if blocked by safety filters or empty response
                     reason = "Unknown"

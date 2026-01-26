@@ -1,21 +1,21 @@
 from nicegui import ui
 from sqlmodel import select
-from ..models import Monitor, Setting
-from ..database import async_session
+from src.domain.models import Monitor, Setting
+from src.infrastructure.persistence.database import async_session
 from .layout import frame
-from ..services.news_fetcher import GoogleNewsFetcher
-from ..services.ai_service import GeminiService
+from src.infrastructure.external.google_news_fetcher import GoogleNewsFetcher
+from src.infrastructure.external.gemini_service import GeminiService
 import os
 
 
-async def get_config(key: str, default: str = None):
+async def get_config(key: str, default: str | None = None) -> str | None:
     async with async_session() as session:
         result = await session.exec(select(Setting).where(Setting.key == key))
         setting = result.first()
         return setting.value if setting else default
 
 
-def monitor_editor_page(monitor_id: str = None):
+def monitor_editor_page(monitor_id: str | None = None) -> None:
     # State
     name_input = ui.input("Monitor Name").classes("w-full")
     query_input = (
@@ -35,7 +35,7 @@ def monitor_editor_page(monitor_id: str = None):
 
     preview_container = ui.column().classes("w-full mt-4 gap-4")
 
-    async def load_monitor():
+    async def load_monitor() -> None:
         if not monitor_id:
             return
         try:
@@ -50,7 +50,7 @@ def monitor_editor_page(monitor_id: str = None):
         except ValueError:
             ui.notify("Invalid Monitor ID", type="negative")
 
-    async def save_monitor():
+    async def save_monitor() -> None:
         if not name_input.value or not query_input.value or not hypothesis_input.value:
             ui.notify("Please fill all fields", type="warning")
             return
@@ -78,7 +78,7 @@ def monitor_editor_page(monitor_id: str = None):
             ui.notify("Monitor Saved!", type="positive")
             ui.navigate.to("/")
 
-    async def run_preview():
+    async def run_preview() -> None:
         preview_container.clear()
         if not query_input.value:
             ui.notify("Please enter a query first", type="warning")
@@ -104,7 +104,9 @@ def monitor_editor_page(monitor_id: str = None):
         model_name = await get_config("gemini_model", "gemini-2.5-flash")
 
         ai = GeminiService(
-            api_key=api_key, access_token=access_token, model_name=model_name
+            api_key=api_key,
+            access_token=access_token,
+            model_name=model_name or "gemini-2.5-flash",
         )
 
         with preview_container:
@@ -139,7 +141,7 @@ def monitor_editor_page(monitor_id: str = None):
                             "green" if score >= 7 else "orange" if score >= 4 else "red"
                         )
                         ui.badge(f"Score: {score}/10", color=color).classes("text-lg")
-                        ui.label(analysis.get("reasoning")).classes(
+                        ui.label(str(analysis.get("reasoning", ""))).classes(
                             "italic text-gray-300"
                         )
 

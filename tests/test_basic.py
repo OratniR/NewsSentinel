@@ -5,7 +5,7 @@ def test_basic():
 def test_import_main():
     """Verify that we can import the package."""
     try:
-        import src.main
+        import src.main  # noqa: F401
 
         assert True
     except ImportError:
