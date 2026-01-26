@@ -3,6 +3,7 @@ from dotenv import load_dotenv
 from fastapi import Request
 from fastapi.responses import RedirectResponse
 from typing import Any
+import os
 
 from .infrastructure.persistence.database import init_db, async_session
 from .domain.models import Setting
@@ -75,9 +76,6 @@ def edit_monitor_page(monitor_id: str) -> None:
 @ui.page("/settings")
 def config_page() -> None:
     settings_page()
-
-
-import os
 
 
 def main() -> None:
