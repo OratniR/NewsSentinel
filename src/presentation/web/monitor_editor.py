@@ -1,11 +1,18 @@
+import os
+
+from dotenv import load_dotenv
 from nicegui import ui
 from sqlmodel import select
+
 from src.domain.models import Monitor, Setting
-from src.infrastructure.persistence.database import async_session
-from .layout import frame
 from src.infrastructure.external.google_news_fetcher import GoogleNewsFetcher
-from src.infrastructure.external.gemini_service import GeminiService
-import os
+from src.infrastructure.external.nvidia_service import (
+    DEFAULT_NVIDIA_MODEL,
+    NvidiaService,
+)
+from src.infrastructure.persistence.database import async_session
+
+from .layout import frame
 
 
 async def get_config(key: str, default: str | None = None) -> str | None:
@@ -99,14 +106,16 @@ def monitor_editor_page(monitor_id: str | None = None) -> None:
             return
 
         # 2. Analyze top 3
-        api_key = await get_config("gemini_api_key", os.getenv("GOOGLE_API_KEY"))
-        access_token = await get_config("google_access_token")
-        model_name = await get_config("gemini_model", "gemini-2.5-flash")
+        load_dotenv()
+        api_key = await get_config("nvidia_api_key") or os.getenv("NVIDIA_API_KEY")
+        model_name = (
+            await get_config("nvidia_model", DEFAULT_NVIDIA_MODEL)
+            or DEFAULT_NVIDIA_MODEL
+        )
 
-        ai = GeminiService(
+        ai = NvidiaService(
             api_key=api_key,
-            access_token=access_token,
-            model_name=model_name or "gemini-2.5-flash",
+            model_name=model_name,
         )
 
         with preview_container:

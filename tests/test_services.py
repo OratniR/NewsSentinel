@@ -1,6 +1,6 @@
+import urllib.parse
 from datetime import datetime, timedelta, timezone
 from unittest.mock import MagicMock, patch
-import urllib.parse
 
 import pytest
 

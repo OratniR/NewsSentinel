@@ -9,7 +9,7 @@ dependencies = [
     "sqlmodel>=0.0.14",
     "apscheduler>=3.10.0",
     "feedparser>=6.0.0",
-    "google-generativeai>=0.3.0",
+    "openai>=1.0.0",
     "aiosqlite>=0.19.0",
     "python-dotenv>=1.0.0",
     "httpx>=0.25.0",
@@ -37,6 +37,9 @@ include = ["src*"]
 [tool.ruff]
 line-length = 88
 target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I", "LOG", "BLE", "RUF"]
 
 [tool.mypy]
 python_version = "3.10"

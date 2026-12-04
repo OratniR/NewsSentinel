@@ -1,4 +1,5 @@
 import asyncio
+
 from sqlmodel import select
 from src.database import async_session
 from src.models import Monitor

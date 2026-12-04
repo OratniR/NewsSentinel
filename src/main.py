@@ -1,21 +1,24 @@
-from nicegui import ui, app
+import os
+from typing import Any
+
+import httpx
+from authlib.integrations.starlette_client import OAuthError
 from dotenv import load_dotenv
 from fastapi import Request
 from fastapi.responses import RedirectResponse
-from typing import Any
-import os
+from nicegui import app, ui
 
-from .infrastructure.persistence.database import init_db, async_session
-from .domain.models import Setting
 from .application.worker import start_scheduler
+from .domain.models import Setting
+from .infrastructure.external.auth_service import (
+    init_session_middleware,
+    oauth,
+    register_oauth,
+)
+from .infrastructure.persistence.database import async_session, init_db
 from .presentation.web.dashboard import dashboard_page
 from .presentation.web.monitor_editor import monitor_editor_page
 from .presentation.web.settings import settings_page
-from .infrastructure.external.auth_service import (
-    init_session_middleware,
-    register_oauth,
-    oauth,
-)
 
 load_dotenv()
 
@@ -37,8 +40,8 @@ async def login(request: Request) -> Any:
 async def auth(request: Request) -> Any:
     try:
         token = await oauth.google.authorize_access_token(request)
-    except Exception as error:
-        return f"OAuth Error: {str(error)}"
+    except (OAuthError, httpx.HTTPError, ValueError) as error:
+        return f"OAuth Error: {error!s}"
 
     access_token = token.get("access_token")
     # refresh_token = token.get('refresh_token')

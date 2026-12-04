@@ -1,9 +1,9 @@
 import asyncio
+import re
+import urllib.parse
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
-import re
 from typing import Dict, List, Optional
-import urllib.parse
 
 import feedparser
 

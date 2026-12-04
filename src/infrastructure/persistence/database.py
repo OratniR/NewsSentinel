@@ -1,8 +1,9 @@
-from sqlmodel import SQLModel
-from sqlmodel.ext.asyncio.session import AsyncSession
+import os
+
 from sqlalchemy.ext.asyncio import create_async_engine
 from sqlalchemy.orm import sessionmaker
-import os
+from sqlmodel import SQLModel
+from sqlmodel.ext.asyncio.session import AsyncSession
 
 # Default to local sqlite file if not specified
 DB_URL = os.getenv("DB_URL", "sqlite+aiosqlite:///news_sentinel.db")

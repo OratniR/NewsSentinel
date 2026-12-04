@@ -66,8 +66,8 @@ def mock_fetcher():
 
 
 @pytest.fixture
-def mock_gemini():
-    with patch("src.application.worker.GeminiService", autospec=True) as MockClass:
+def mock_nvidia():
+    with patch("src.application.worker.NvidiaService", autospec=True) as MockClass:
         mock_instance = MockClass.return_value
         mock_instance.analyze_relevance = AsyncMock(
             return_value={"score": 8, "reasoning": "Relevant", "notify": True}
@@ -99,7 +99,7 @@ def active_monitor():
 @pytest.fixture
 def dummy_settings():
     return [
-        Setting(key="gemini_api_key", value="dummy_key"),
+        Setting(key="nvidia_api_key", value="dummy_key"),
         Setting(key="slack_webhook_url", value="https://hooks.slack.com/services/XXX"),
     ]
 
@@ -127,7 +127,7 @@ async def test_check_news_job_success_flow(
     test_db_session,
     fixed_utc_now,
     mock_fetcher,
-    mock_gemini,
+    mock_nvidia,
     mock_notifier,
     active_monitor,
     dummy_settings,
@@ -144,7 +144,7 @@ async def test_check_news_job_success_flow(
         active_monitor.rss_query,
         since=fixed_utc_now - timedelta(hours=24),
     )
-    mock_gemini.analyze_relevance.assert_awaited_once()
+    mock_nvidia.analyze_relevance.assert_awaited_once()
     mock_notifier.send_slack_notification.assert_awaited_once()
 
     logs = (await test_db_session.exec(select(NotificationLog))).all()
@@ -168,7 +168,7 @@ async def test_check_news_job_deduplication(
     test_db_session,
     fixed_utc_now,
     mock_fetcher,
-    mock_gemini,
+    mock_nvidia,
     mock_notifier,
     active_monitor,
     dummy_settings,
@@ -195,7 +195,7 @@ async def test_check_news_job_deduplication(
         active_monitor.rss_query,
         since=fixed_utc_now - timedelta(hours=24),
     )
-    mock_gemini.analyze_relevance.assert_not_awaited()
+    mock_nvidia.analyze_relevance.assert_not_awaited()
     mock_notifier.send_slack_notification.assert_not_awaited()
 
     await test_db_session.refresh(active_monitor)
@@ -207,13 +207,13 @@ async def test_check_news_job_low_relevance(
     test_db_session,
     fixed_utc_now,
     mock_fetcher,
-    mock_gemini,
+    mock_nvidia,
     mock_notifier,
     active_monitor,
     dummy_settings,
     patch_worker_session,
 ):
-    mock_gemini.analyze_relevance.return_value = {
+    mock_nvidia.analyze_relevance.return_value = {
         "score": 2,
         "reasoning": "Not relevant",
         "notify": False,
@@ -226,7 +226,7 @@ async def test_check_news_job_low_relevance(
 
     await check_news_job()
 
-    mock_gemini.analyze_relevance.assert_awaited_once()
+    mock_nvidia.analyze_relevance.assert_awaited_once()
     mock_notifier.send_slack_notification.assert_not_awaited()
 
     logs = (await test_db_session.exec(select(NotificationLog))).all()
@@ -238,15 +238,14 @@ async def test_check_news_job_skips_articles_at_or_before_last_run_at(
     test_db_session,
     fixed_utc_now,
     mock_fetcher,
-    mock_gemini,
+    mock_nvidia,
     mock_notifier,
     active_monitor,
     dummy_settings,
     patch_worker_session,
 ):
-    previous_run_naive = datetime(2026, 1, 25, 11, 0, 0)
-    previous_run_utc = previous_run_naive.replace(tzinfo=timezone.utc)
-    active_monitor.last_run_at = previous_run_naive
+    previous_run_utc = datetime(2026, 1, 25, 11, 0, 0, tzinfo=timezone.utc)
+    active_monitor.last_run_at = previous_run_utc
 
     newer_time = previous_run_utc + timedelta(minutes=20)
     mock_fetcher.fetch.return_value = [
@@ -284,8 +283,8 @@ async def test_check_news_job_skips_articles_at_or_before_last_run_at(
         active_monitor.rss_query,
         since=previous_run_utc,
     )
-    mock_gemini.analyze_relevance.assert_awaited_once()
-    analyzed_article = mock_gemini.analyze_relevance.await_args.args[1]
+    mock_nvidia.analyze_relevance.assert_awaited_once()
+    analyzed_article = mock_nvidia.analyze_relevance.await_args.args[1]
     assert analyzed_article["title"] == "Fresh Article"
 
     mock_notifier.send_slack_notification.assert_awaited_once()
@@ -307,7 +306,7 @@ async def test_check_news_job_first_run_skips_articles_older_than_24_hours(
     test_db_session,
     fixed_utc_now,
     mock_fetcher,
-    mock_gemini,
+    mock_nvidia,
     mock_notifier,
     active_monitor,
     dummy_settings,
@@ -342,8 +341,8 @@ async def test_check_news_job_first_run_skips_articles_older_than_24_hours(
         active_monitor.rss_query,
         since=fixed_utc_now - timedelta(hours=24),
     )
-    mock_gemini.analyze_relevance.assert_awaited_once()
-    assert mock_gemini.analyze_relevance.await_args.args[1]["title"] == "Recent News"
+    mock_nvidia.analyze_relevance.assert_awaited_once()
+    assert mock_nvidia.analyze_relevance.await_args.args[1]["title"] == "Recent News"
     mock_notifier.send_slack_notification.assert_awaited_once()
 
     logs = (await test_db_session.exec(select(NotificationLog))).all()
@@ -360,7 +359,7 @@ async def test_check_news_job_skips_missing_and_unparseable_published_dates(
     test_db_session,
     fixed_utc_now,
     mock_fetcher,
-    mock_gemini,
+    mock_nvidia,
     mock_notifier,
     active_monitor,
     dummy_settings,
@@ -403,8 +402,8 @@ async def test_check_news_job_skips_missing_and_unparseable_published_dates(
 
     await check_news_job()
 
-    mock_gemini.analyze_relevance.assert_awaited_once()
-    assert mock_gemini.analyze_relevance.await_args.args[1]["title"] == "Valid Fresh"
+    mock_nvidia.analyze_relevance.assert_awaited_once()
+    assert mock_nvidia.analyze_relevance.await_args.args[1]["title"] == "Valid Fresh"
     mock_notifier.send_slack_notification.assert_awaited_once()
 
     await test_db_session.refresh(active_monitor)
@@ -418,14 +417,14 @@ async def test_check_news_job_does_not_advance_last_run_at_on_error(
     test_db_session,
     fixed_utc_now,
     mock_fetcher,
-    mock_gemini,
+    mock_nvidia,
     mock_notifier,
     active_monitor,
     dummy_settings,
     patch_worker_session,
 ):
-    previous_run_naive = datetime(2026, 1, 25, 9, 0, 0)
-    active_monitor.last_run_at = previous_run_naive
+    previous_run_utc = datetime(2026, 1, 25, 9, 0, 0, tzinfo=timezone.utc)
+    active_monitor.last_run_at = previous_run_utc
     mock_fetcher.fetch.side_effect = RuntimeError("RSS unavailable")
 
     test_db_session.add(active_monitor)
@@ -435,11 +434,11 @@ async def test_check_news_job_does_not_advance_last_run_at_on_error(
 
     await check_news_job()
 
-    mock_gemini.analyze_relevance.assert_not_awaited()
+    mock_nvidia.analyze_relevance.assert_not_awaited()
     mock_notifier.send_slack_notification.assert_not_awaited()
 
     await test_db_session.refresh(active_monitor)
-    assert ensure_utc(active_monitor.last_run_at) == ensure_utc(previous_run_naive)
+    assert ensure_utc(active_monitor.last_run_at) == previous_run_utc
     assert active_monitor.last_run_status.startswith("Failed:")
 
 
@@ -448,7 +447,7 @@ async def test_check_news_job_caps_analysis_at_10_non_duplicate_articles(
     test_db_session,
     fixed_utc_now,
     mock_fetcher,
-    mock_gemini,
+    mock_nvidia,
     mock_notifier,
     active_monitor,
     dummy_settings,
@@ -484,9 +483,9 @@ async def test_check_news_job_caps_analysis_at_10_non_duplicate_articles(
 
     await check_news_job()
 
-    assert mock_gemini.analyze_relevance.await_count == 10
+    assert mock_nvidia.analyze_relevance.await_count == 10
     analyzed_titles = [
-        call.args[1]["title"] for call in mock_gemini.analyze_relevance.await_args_list
+        call.args[1]["title"] for call in mock_nvidia.analyze_relevance.await_args_list
     ]
     assert analyzed_titles == [f"Article {i}" for i in range(2, 12)]
 

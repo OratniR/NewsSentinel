@@ -1,6 +1,9 @@
-import httpx
 import logging
-from typing import Dict, Any
+from typing import Any, Dict
+
+import httpx
+
+logger = logging.getLogger(__name__)
 
 
 class NotificationService:
@@ -11,7 +14,7 @@ class NotificationService:
         self, article: Dict[str, Any], relevance: Dict[str, Any], monitor_name: str
     ) -> None:
         if not self.webhook_url:
-            logging.warning("No Slack Webhook URL provided. Skipping notification.")
+            logger.warning("No Slack Webhook URL provided. Skipping notification.")
             return
 
         payload = {
@@ -45,8 +48,8 @@ class NotificationService:
             try:
                 response = await client.post(self.webhook_url, json=payload)
                 response.raise_for_status()
-            except Exception as e:
-                logging.error(f"Failed to send Slack notification: {e}")
+            except httpx.HTTPError as e:
+                logger.error(f"Failed to send Slack notification: {e}")
 
     async def send_test_message(self) -> tuple[bool, str]:
         if not self.webhook_url:
@@ -76,5 +79,5 @@ class NotificationService:
                 response = await client.post(self.webhook_url, json=payload)
                 response.raise_for_status()
                 return True, "Test sent successfully"
-            except Exception as e:
-                return False, f"Failed: {str(e)}"
+            except httpx.HTTPError as e:
+                return False, f"Failed: {e!s}"
