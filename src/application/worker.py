@@ -1,14 +1,17 @@
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from apscheduler.triggers.interval import IntervalTrigger
 from sqlmodel import select
-from datetime import datetime, timezone
 import logging
 import os
 import asyncio
 
 from src.infrastructure.persistence.database import async_session
-from src.domain.models import Monitor, NotificationLog, Setting
-from src.domain.rules import should_trigger_notification
+from src.domain.models import Monitor, NotificationLog, Setting, utc_now
+from src.domain.rules import (
+    filter_articles_since,
+    resolve_fetch_since,
+    should_trigger_notification,
+)
 from src.infrastructure.external.google_news_fetcher import GoogleNewsFetcher
 from src.infrastructure.external.gemini_service import GeminiService
 from src.infrastructure.external.slack_notifier import NotificationService
@@ -66,7 +69,6 @@ async def check_news_job() -> None:
         news_fetcher = GoogleNewsFetcher()
 
         async with async_session() as session:
-            # 2. Get Active Monitors
             statement = select(Monitor).where(Monitor.is_active)
             monitors = (await session.exec(statement)).all()
 
@@ -74,17 +76,20 @@ async def check_news_job() -> None:
                 try:
                     logging.info(f"Checking monitor: {monitor.name}")
 
-                    # 3. Fetch News
-                    articles = await news_fetcher.fetch(monitor.rss_query)
+                    run_started_at = utc_now()
+                    since = resolve_fetch_since(monitor.last_run_at, run_started_at)
+                    articles = await news_fetcher.fetch(monitor.rss_query, since=since)
+                    fresh_articles, older_count = filter_articles_since(articles, since)
 
-                    new_logs = []
+                    analyzed_count = 0
                     relevant_count = 0
                     duplicate_count = 0
 
-                    for article in articles[:10]:  # Limit to top 10 to save API calls
-                        # 4. Dedup
-                        # Check if URL exists in logs for this monitor
-                        # Note: strict URL matching.
+                    for dated_article in fresh_articles:
+                        if analyzed_count >= 10:
+                            break
+
+                        article = dated_article.article
                         existing_stmt = select(NotificationLog).where(
                             NotificationLog.monitor_id == monitor.id,
                             NotificationLog.article_url == article["link"],
@@ -95,7 +100,7 @@ async def check_news_job() -> None:
                             duplicate_count += 1
                             continue
 
-                        # 5. Analyze
+                        analyzed_count += 1
                         analysis = await ai_service.analyze_relevance(
                             monitor.hypothesis, article
                         )
@@ -111,62 +116,32 @@ async def check_news_job() -> None:
                             analysis, monitor.min_score
                         )
 
-                        # 6. Notify & Log
-
                         if should_notify:
                             await notification_service.send_slack_notification(
                                 article, analysis, monitor.name
                             )
                             relevant_count += 1
-
-                        # Log it regardless of relevance to avoid re-checking?
-                        # Spec says "Dedup: notification_logs を確認".
-                        # If we only log *sent* notifications, we might re-analyze irrelevant news.
-                        # Good practice: Log everything we analyzed to avoid re-burning tokens.
-                        # But the spec table calls it `notification_logs`.
-                        # I will log it if score >= 4 (tangentially related) OR if notify is true.
-                        # Or maybe I should just log everything to be safe?
-                        # Let's log if it's new, but maybe with a flag?
-                        # The table doesn't have a "sent" flag, it implies `notification_logs` IS the log of sent notifications.
-                        # "Log: DBに通知履歴を保存" -> "Save notification history to DB".
-                        # If I don't save irrelevant ones, I will re-fetch and re-analyze them next time if they are still in RSS.
-                        # I should probably store "last_checked_url" or just log everything but only notify high scores.
-                        # I'll log everything for dedup purposes, but maybe distinction is needed.
-                        # For now, to stick to "NotificationLog", I'll assume it stores what was notified.
-                        # To avoid re-analyzing, I might need a `processed_articles` table or just rely on `published` date if I implemented that.
-                        # Or, I just accept re-analyzing top RSS items is cheap enough with Flash?
-                        # No, re-analyzing is bad. I will log everything but only `sent_at` if notified?
-                        # The schema has `sent_at` (mapped to `created_at` in my model).
-                        # I'll stick to: Only log what is Notified.
-                        # Problem: Re-analysis.
-                        # Fix: I'll accept re-analysis for now as MVP. RSS feeds rotate quickly.
-                        # Wait, duplicate notifications are annoying.
-                        # "Deduplication: notification_logs を確認し、すでに通知済みのURLはスキップ。"
-                        # This implies we ONLY dedup against *notified* items.
-                        # So if I analyzed it once and it was Score 2, I might analyze it again next hour.
-                        # If it's still Score 2, I won't notify. So no spam. Just wasted tokens.
-                        # Acceptable for MVP.
-
-                        if should_notify:
                             log_entry = NotificationLog(
                                 monitor_id=monitor.id,
                                 article_url=article["link"],
                                 title=article["title"],
                                 relevance_score=score,
                                 reasoning=reasoning,
-                                published_at=None,  # parsing string date is annoying, skip for now or use utils
+                                published_at=dated_article.published_at,
                             )
                             session.add(log_entry)
-                            new_logs.append(log_entry)
 
-                        # Rate Limit Protection (Free Tier: 5 RPM)
-                        # Sleep 15s between requests to stay safe.
-                        # This blocks only this background job, not the main thread.
                         logging.info("Sleeping 15s to respect rate limit...")
                         await asyncio.sleep(15)
 
-                    monitor.last_run_at = datetime.now(timezone.utc)
-                    monitor.last_run_status = f"Success. Found {len(articles)} articles, {relevant_count} new relevant. (Skipped {duplicate_count} dupes, Threshold: {monitor.min_score})"
+                    monitor.last_run_at = run_started_at
+                    monitor.last_run_status = (
+                        f"Success. Found {len(articles)} articles, "
+                        f"{len(fresh_articles)} since last run, "
+                        f"{relevant_count} new relevant. "
+                        f"(Skipped {older_count} older, {duplicate_count} dupes, "
+                        f"Threshold: {monitor.min_score})"
+                    )
                     session.add(monitor)
                     await session.commit()
 
