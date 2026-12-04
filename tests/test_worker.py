@@ -244,9 +244,8 @@ async def test_check_news_job_skips_articles_at_or_before_last_run_at(
     dummy_settings,
     patch_worker_session,
 ):
-    previous_run_naive = datetime(2026, 1, 25, 11, 0, 0)
-    previous_run_utc = previous_run_naive.replace(tzinfo=timezone.utc)
-    active_monitor.last_run_at = previous_run_naive
+    previous_run_utc = datetime(2026, 1, 25, 11, 0, 0, tzinfo=timezone.utc)
+    active_monitor.last_run_at = previous_run_utc
 
     newer_time = previous_run_utc + timedelta(minutes=20)
     mock_fetcher.fetch.return_value = [
@@ -424,8 +423,8 @@ async def test_check_news_job_does_not_advance_last_run_at_on_error(
     dummy_settings,
     patch_worker_session,
 ):
-    previous_run_naive = datetime(2026, 1, 25, 9, 0, 0)
-    active_monitor.last_run_at = previous_run_naive
+    previous_run_utc = datetime(2026, 1, 25, 9, 0, 0, tzinfo=timezone.utc)
+    active_monitor.last_run_at = previous_run_utc
     mock_fetcher.fetch.side_effect = RuntimeError("RSS unavailable")
 
     test_db_session.add(active_monitor)
@@ -439,7 +438,7 @@ async def test_check_news_job_does_not_advance_last_run_at_on_error(
     mock_notifier.send_slack_notification.assert_not_awaited()
 
     await test_db_session.refresh(active_monitor)
-    assert ensure_utc(active_monitor.last_run_at) == ensure_utc(previous_run_naive)
+    assert ensure_utc(active_monitor.last_run_at) == previous_run_utc
     assert active_monitor.last_run_status.startswith("Failed:")
 
 
