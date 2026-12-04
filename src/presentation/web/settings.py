@@ -1,22 +1,16 @@
 from nicegui import ui
 from sqlmodel import select
 from src.domain.models import Setting
+from src.infrastructure.external.nvidia_service import DEFAULT_NVIDIA_MODEL
+from src.infrastructure.external.slack_notifier import NotificationService
 from src.infrastructure.persistence.database import async_session
 from .layout import frame
-from src.infrastructure.external.auth_service import register_oauth
-from src.infrastructure.external.slack_notifier import NotificationService
 
 
 def settings_page() -> None:
     # UI Elements
-
-    gemini_key_input = (
-        ui.input("Gemini API Key (Option 1)").classes("w-full").props('type="password"')
-    )
-
-    client_id_input = ui.input("Google Client ID (Option 2: OAuth)").classes("w-full")
-    client_secret_input = (
-        ui.input("Google Client Secret").classes("w-full").props('type="password"')
+    nvidia_key_input = (
+        ui.input("NVIDIA API Key").classes("w-full").props('type="password"')
     )
 
     slack_webhook_input = (
@@ -25,14 +19,8 @@ def settings_page() -> None:
 
     # Model Selection
     model_select = ui.select(
-        options=[
-            "gemini-3-pro-preview",
-            "gemini-3-flash-preview",
-            "gemini-2.5-flash",
-            "gemini-2.0-flash",
-            "gemini-flash-latest",
-        ],
-        label="Gemini Model",
+        options=[DEFAULT_NVIDIA_MODEL],
+        label="NVIDIA Model",
     ).classes("w-full")
 
     async def load_settings() -> None:
@@ -43,26 +31,22 @@ def settings_page() -> None:
                 s = r.first()
                 return s.value if s else None
 
-            gemini_key_input.value = await get_val("gemini_api_key")
-            client_id_input.value = await get_val("google_client_id")
-            client_secret_input.value = await get_val("google_client_secret")
+            nvidia_key_input.value = await get_val("nvidia_api_key")
             slack_webhook_input.value = await get_val("slack_webhook_url")
-            model_select.value = await get_val("gemini_model") or "gemini-2.5-flash"
+            model_select.value = await get_val("nvidia_model") or DEFAULT_NVIDIA_MODEL
 
     async def save_settings() -> None:
         async with async_session() as session:
             # Upsert
             settings_map = {
-                "gemini_api_key": gemini_key_input.value,
-                "google_client_id": client_id_input.value,
-                "google_client_secret": client_secret_input.value,
+                "nvidia_api_key": nvidia_key_input.value,
                 "slack_webhook_url": slack_webhook_input.value,
-                "gemini_model": model_select.value,
+                "nvidia_model": model_select.value,
             }
 
             for key, val in settings_map.items():
                 if val is None:
-                    continue  # Allow empty strings to clear? Maybe.
+                    continue
 
                 existing = await session.get(Setting, key)
                 if existing:
@@ -72,17 +56,7 @@ def settings_page() -> None:
                     session.add(Setting(key=key, value=val))
 
             await session.commit()
-
-            # Re-register OAuth if credentials changed
-            if client_id_input.value and client_secret_input.value:
-                await register_oauth()
-
             ui.notify("Settings Saved!", type="positive")
-
-    async def login_google() -> None:
-        # Trigger the OAuth flow
-        # We need to redirect to /login which is handled by FastAPI
-        ui.navigate.to("/login")
 
     async def test_webhook() -> None:
         url = slack_webhook_input.value
@@ -107,34 +81,15 @@ def settings_page() -> None:
                 slack_webhook_input
                 model_select
 
-            # Authentication Options
-            ui.label("Authentication (Choose One)").classes(
-                "text-lg font-bold mt-4 mb-2"
-            )
-
-            with ui.tabs().classes("w-full") as tabs:
-                key_tab = ui.tab("API Key")
-                oauth_tab = ui.tab("Google OAuth")
-
-            with ui.tab_panels(tabs, value=key_tab).classes("w-full"):
-                with ui.tab_panel(key_tab):
-                    ui.label("Recommended: Use .env file for security.").classes(
-                        "text-sm text-green-400 mb-2 font-bold"
-                    )
-                    ui.label(
-                        "If GOOGLE_API_KEY is set in .env, you can leave this empty."
-                    ).classes("text-sm text-gray-400 mb-2")
-                    gemini_key_input
-
-                with ui.tab_panel(oauth_tab):
-                    ui.label("Secure setup. Requires GCP Client ID.").classes(
-                        "text-sm text-gray-400 mb-2"
-                    )
-                    client_id_input
-                    client_secret_input
-                    ui.button(
-                        "Sign in with Google", on_click=login_google, icon="login"
-                    ).classes("mt-4 bg-red-600")
+            with ui.card().classes("w-full p-4 mb-4"):
+                ui.label("Authentication").classes("text-lg font-bold mb-2")
+                ui.label("Recommended: Use .env file for security.").classes(
+                    "text-sm text-green-400 mb-2 font-bold"
+                )
+                ui.label(
+                    "If NVIDIA_API_KEY is set in .env, you can leave this empty."
+                ).classes("text-sm text-gray-400 mb-2")
+                nvidia_key_input
 
             ui.button(
                 "Save Configuration", on_click=save_settings, icon="save"
