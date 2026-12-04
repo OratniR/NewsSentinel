@@ -1,10 +1,13 @@
 from abc import ABC, abstractmethod
-from typing import List, Dict, Any
+from datetime import datetime
+from typing import Any, Dict, List, Optional
 
 
 class INewsFetcher(ABC):
     @abstractmethod
-    async def fetch(self, query: str) -> List[Dict[str, str]]:
+    async def fetch(
+        self, query: str, since: Optional[datetime] = None
+    ) -> List[Dict[str, str]]:
         pass
 
 
