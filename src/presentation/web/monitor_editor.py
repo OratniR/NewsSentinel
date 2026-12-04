@@ -1,15 +1,18 @@
+import os
+
 from dotenv import load_dotenv
 from nicegui import ui
 from sqlmodel import select
+
 from src.domain.models import Monitor, Setting
-from src.infrastructure.persistence.database import async_session
-from .layout import frame
 from src.infrastructure.external.google_news_fetcher import GoogleNewsFetcher
 from src.infrastructure.external.nvidia_service import (
     DEFAULT_NVIDIA_MODEL,
     NvidiaService,
 )
-import os
+from src.infrastructure.persistence.database import async_session
+
+from .layout import frame
 
 
 async def get_config(key: str, default: str | None = None) -> str | None:

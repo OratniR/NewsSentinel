@@ -1,8 +1,8 @@
+import math
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
-import math
 from typing import Any
 
 DEFAULT_INITIAL_LOOKBACK = timedelta(hours=24)

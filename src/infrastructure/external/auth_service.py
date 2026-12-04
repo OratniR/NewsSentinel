@@ -1,10 +1,12 @@
-from authlib.integrations.starlette_client import OAuth
-from starlette.middleware.sessions import SessionMiddleware
-from nicegui import app
-from src.infrastructure.persistence.database import async_session
-from sqlmodel import select
-from src.domain.models import Setting
 import os
+
+from authlib.integrations.starlette_client import OAuth
+from nicegui import app
+from sqlmodel import select
+from starlette.middleware.sessions import SessionMiddleware
+
+from src.domain.models import Setting
+from src.infrastructure.persistence.database import async_session
 
 # We need a secret key for session
 SECRET_KEY = os.getenv("APP_SECRET_KEY", "news_sentinel_secret_key_12345")

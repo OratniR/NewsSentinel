@@ -5,11 +5,13 @@ import os
 import re
 from typing import Any, Dict, Optional, cast
 
-from dotenv import load_dotenv
 import openai
+from dotenv import load_dotenv
 from openai import AsyncOpenAI
 
 from src.domain.ports import IAIService
+
+logger = logging.getLogger(__name__)
 
 NVIDIA_BASE_URL = "https://integrate.api.nvidia.com/v1"
 DEFAULT_NVIDIA_MODEL = "nvidia/nemotron-3.5-lightning-30b-a3b"
@@ -62,7 +64,7 @@ class NvidiaService(IAIService):
             )
         else:
             self.client = None
-            logging.warning("No NVIDIA API Key provided.")
+            logger.warning("No NVIDIA API Key provided.")
 
     async def analyze_relevance(
         self, hypothesis: str, article: Dict[str, str]
@@ -125,12 +127,12 @@ Return JSON:
                 if result.get("reasoning") == (
                     "AI response blocked or empty (Invalid JSON)"
                 ):
-                    logging.warning("NVIDIA returned invalid/empty response.")
+                    logger.warning("NVIDIA returned invalid/empty response.")
                 return result
 
             except openai.RateLimitError as e:
                 if attempt == max_retries - 1:
-                    logging.error(f"Quota exceeded after {max_retries} retries: {e}")
+                    logger.error(f"Quota exceeded after {max_retries} retries: {e}")
                     return {
                         "score": 0,
                         "reasoning": "Rate limit exceeded (Quota)",
@@ -138,11 +140,11 @@ Return JSON:
                     }
 
                 wait_time = base_delay * (2**attempt)
-                logging.warning(f"Quota exceeded (429). Retrying in {wait_time}s...")
+                logger.warning(f"Quota exceeded (429). Retrying in {wait_time}s...")
                 await asyncio.sleep(wait_time)
 
-            except Exception as e:
-                logging.error(f"AI Analysis failed: {e}")
+            except (openai.OpenAIError, ValueError, TypeError) as e:
+                logger.error(f"AI Analysis failed: {e}")
                 return {
                     "score": 0,
                     "reasoning": f"Analysis failed: {e}",

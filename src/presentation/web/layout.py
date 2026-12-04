@@ -1,6 +1,7 @@
-from nicegui import ui
 from contextlib import contextmanager
 from typing import Iterator
+
+from nicegui import ui
 
 
 @contextmanager

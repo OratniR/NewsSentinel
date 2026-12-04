@@ -1,9 +1,11 @@
 from nicegui import ui
 from sqlmodel import select
+
 from src.domain.models import Setting
 from src.infrastructure.external.nvidia_service import DEFAULT_NVIDIA_MODEL
 from src.infrastructure.external.slack_notifier import NotificationService
 from src.infrastructure.persistence.database import async_session
+
 from .layout import frame
 
 

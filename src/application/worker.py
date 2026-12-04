@@ -1,12 +1,15 @@
+import asyncio
+import logging
+import os
+
+import httpx
+import openai
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from apscheduler.triggers.interval import IntervalTrigger
 from dotenv import load_dotenv
+from sqlalchemy.exc import SQLAlchemyError
 from sqlmodel import select
-import logging
-import os
-import asyncio
 
-from src.infrastructure.persistence.database import async_session
 from src.domain.models import Monitor, NotificationLog, Setting, utc_now
 from src.domain.rules import (
     filter_articles_since,
@@ -19,6 +22,9 @@ from src.infrastructure.external.nvidia_service import (
     NvidiaService,
 )
 from src.infrastructure.external.slack_notifier import NotificationService
+from src.infrastructure.persistence.database import async_session
+
+logger = logging.getLogger(__name__)
 
 # Global scheduler instance
 scheduler = AsyncIOScheduler()
@@ -43,12 +49,12 @@ async def get_config_value(key: str, default: str | None = None) -> str | None:
 async def check_news_job() -> None:
     global is_job_running
     if is_job_running:
-        logging.warning("Job already running. Skipping overlap.")
+        logger.warning("Job already running. Skipping overlap.")
         return
 
     is_job_running = True
     try:
-        logging.info("Starting check_news_job...")
+        logger.info("Starting check_news_job...")
 
         # 1. Load Configurations
         nvidia_key = await get_config_value("nvidia_api_key") or os.getenv(
@@ -59,7 +65,7 @@ async def check_news_job() -> None:
         webhook_url = await get_config_value("slack_webhook_url")
 
         if not nvidia_key:
-            logging.warning("No NVIDIA API Key set. Skipping job.")
+            logger.warning("No NVIDIA API Key set. Skipping job.")
             return
 
         ai_service = NvidiaService(
@@ -75,7 +81,7 @@ async def check_news_job() -> None:
 
             for monitor in monitors:
                 try:
-                    logging.info(f"Checking monitor: {monitor.name}")
+                    logger.info(f"Checking monitor: {monitor.name}")
 
                     run_started_at = utc_now()
                     since = resolve_fetch_since(monitor.last_run_at, run_started_at)
@@ -109,7 +115,7 @@ async def check_news_job() -> None:
                         score = analysis.get("score", 0)
                         reasoning = analysis.get("reasoning", "No reasoning provided")
 
-                        logging.info(
+                        logger.info(
                             f"Analyzed '{article['title']}' - Score: {score}/{monitor.min_score}"
                         )
 
@@ -132,7 +138,7 @@ async def check_news_job() -> None:
                             )
                             session.add(log_entry)
 
-                        logging.info("Sleeping 15s to respect rate limit...")
+                        logger.info("Sleeping 15s to respect rate limit...")
                         await asyncio.sleep(15)
 
                     monitor.last_run_at = run_started_at
@@ -146,9 +152,16 @@ async def check_news_job() -> None:
                     session.add(monitor)
                     await session.commit()
 
-                except Exception as e:
-                    logging.error(f"Error checking monitor {monitor.name}: {e}")
-                    monitor.last_run_status = f"Failed: {str(e)}"
+                except (
+                    SQLAlchemyError,
+                    httpx.HTTPError,
+                    openai.OpenAIError,
+                    OSError,
+                    RuntimeError,
+                    ValueError,
+                ) as e:
+                    logger.error(f"Error checking monitor {monitor.name}: {e}")
+                    monitor.last_run_status = f"Failed: {e!s}"
                     session.add(monitor)
                     await session.commit()
     finally:
