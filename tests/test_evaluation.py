@@ -98,4 +98,3 @@ def test_compute_eval_metrics_and_mae_denominator():
     assert metrics.score_mae_count == 2
     assert metrics.score_mae == pytest.approx(3.5)
     assert metrics.avg_latency_ms == pytest.approx(200.0)
-

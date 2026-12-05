@@ -332,4 +332,3 @@ async def test_dashboard_cascade_delete(fk_db_session):
     assert (await fk_db_session.exec(select(AnalysisTrace))).all() == []
     assert (await fk_db_session.exec(select(MonitorRun))).all() == []
     assert (await fk_db_session.exec(select(NotificationLog))).all() == []
-

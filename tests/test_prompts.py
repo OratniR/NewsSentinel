@@ -94,4 +94,3 @@ def test_validate_prompt_template_unbalanced_braces():
     )
     assert empty_token.is_valid is False
     assert any("empty placeholder" in err for err in empty_token.errors)
-

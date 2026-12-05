@@ -195,10 +195,12 @@ def monitor_editor_page(monitor_id: str | None = None) -> None:
                             "w-full mt-2 text-xs"
                         ):
                             if analysis.thinking_content:
-                                ui.label("Thinking:").classes("font-bold text-purple-300")
+                                lbl = ui.label("Thinking:")
+                                lbl.classes("font-bold text-purple-300")
                                 ui.code(analysis.thinking_content).classes("w-full")
                             if analysis.raw_response:
-                                ui.label("Raw Response:").classes("font-bold text-blue-300")
+                                lbl = ui.label("Raw Response:")
+                                lbl.classes("font-bold text-blue-300")
                                 ui.code(analysis.raw_response).classes("w-full")
 
     with frame("Monitor Editor"):

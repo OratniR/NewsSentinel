@@ -366,24 +366,33 @@ async def logs_eval_page(
                             trace.human_expected_notify == ctx.negative_expected_notify
                         )
 
+                        pos_expected = ctx.positive_expected_notify
+                        neg_expected = ctx.negative_expected_notify
+
+                        def on_pos_click(
+                            tid: int = trace_id,
+                            exp: bool = pos_expected,
+                            t: AnalysisTrace = trace,
+                        ) -> Any:
+                            return handle_quick_feedback(tid, exp, t, open_editor=False)
+
+                        def on_neg_click(
+                            tid: int = trace_id,
+                            exp: bool = neg_expected,
+                            t: AnalysisTrace = trace,
+                        ) -> Any:
+                            return handle_quick_feedback(tid, exp, t, open_editor=True)
+
                         ui.button(
                             ctx.positive_label,
                             color="green" if pos_selected else "grey-7",
-                            on_click=lambda tid=trace_id,
-                            exp=ctx.positive_expected_notify,
-                            t=trace: handle_quick_feedback(
-                                tid, exp, t, open_editor=False
-                            ),
+                            on_click=on_pos_click,
                         ).props("dense size=sm")
 
                         ui.button(
                             ctx.negative_label,
                             color="red" if neg_selected else "grey-7",
-                            on_click=lambda tid=trace_id,
-                            exp=ctx.negative_expected_notify,
-                            t=trace: handle_quick_feedback(
-                                tid, exp, t, open_editor=True
-                            ),
+                            on_click=on_neg_click,
                         ).props("dense size=sm")
 
                         ui.button(
@@ -471,20 +480,26 @@ async def logs_eval_page(
                                 "閉じる",
                                 on_click=lambda tid=trace_id: toggle_editor(tid),
                             ).props("flat dense size=sm")
-                            ui.button(
-                                "詳細フィードバックを保存",
-                                color="primary",
-                                on_click=lambda tid=trace_id,
-                                es=expected_select,
-                                si=score_input,
-                                ri=reasoning_input,
-                                ni=note_input: handle_detailed_feedback(
+
+                            def on_save_detail(
+                                tid: int = trace_id,
+                                es: Any = expected_select,
+                                si: Any = score_input,
+                                ri: Any = reasoning_input,
+                                ni: Any = note_input,
+                            ) -> Any:
+                                return handle_detailed_feedback(
                                     tid,
                                     bool(es.value),
                                     int(si.value) if si.value is not None else None,
                                     str(ri.value or ""),
                                     str(ni.value or ""),
-                                ),
+                                )
+
+                            ui.button(
+                                "詳細フィードバックを保存",
+                                color="primary",
+                                on_click=on_save_detail,
                             ).props("dense size=sm")
 
             # Debug expansion (reconstructed prompt, thinking, raw output)

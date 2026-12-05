@@ -106,4 +106,3 @@ def compute_eval_metrics(samples: Sequence[EvalSample]) -> EvalMetrics:
         parse_error_rate=parse_error_rate,
         avg_latency_ms=avg_latency_ms,
     )
-

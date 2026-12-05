@@ -197,4 +197,3 @@ def render_prompt(
         user_prompt=rendered_user,
         prompt_hash=compute_prompt_hash(rendered_system, rendered_user),
     )
-
