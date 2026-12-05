@@ -18,6 +18,7 @@ def frame(page_title: str) -> Iterator[None]:
         with ui.column():
             ui.link("Dashboard", "/").classes("text-lg")
             ui.link("New Monitor", "/monitor/new").classes("text-lg")
+            ui.link("Logs & Eval", "/logs").classes("text-lg")
             ui.link("Settings", "/settings").classes("text-lg")
 
     with ui.column().classes("w-full p-4"):

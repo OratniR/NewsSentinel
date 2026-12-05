@@ -12,10 +12,10 @@ class NotificationService:
 
     async def send_slack_notification(
         self, article: Dict[str, Any], relevance: Dict[str, Any], monitor_name: str
-    ) -> None:
+    ) -> bool:
         if not self.webhook_url:
             logger.warning("No Slack Webhook URL provided. Skipping notification.")
-            return
+            return False
 
         payload = {
             "blocks": [
@@ -48,8 +48,10 @@ class NotificationService:
             try:
                 response = await client.post(self.webhook_url, json=payload)
                 response.raise_for_status()
+                return True
             except httpx.HTTPError as e:
                 logger.error(f"Failed to send Slack notification: {e}")
+                return False
 
     async def send_test_message(self) -> tuple[bool, str]:
         if not self.webhook_url:

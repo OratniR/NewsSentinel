@@ -8,6 +8,8 @@ from fastapi import Request
 from fastapi.responses import RedirectResponse
 from nicegui import app, ui
 
+from .application.eval_service import cleanup_stale_running_jobs
+from .application.prompt_service import ensure_default_prompt_version
 from .application.worker import start_scheduler
 from .domain.models import Setting
 from .infrastructure.external.auth_service import (
@@ -15,12 +17,15 @@ from .infrastructure.external.auth_service import (
     oauth,
     register_oauth,
 )
+from .infrastructure.logging_config import configure_logging
 from .infrastructure.persistence.database import async_session, init_db
 from .presentation.web.dashboard import dashboard_page
+from .presentation.web.logs_eval import logs_eval_page
 from .presentation.web.monitor_editor import monitor_editor_page
 from .presentation.web.settings import settings_page
 
 load_dotenv()
+configure_logging()
 
 # Initialize Session Middleware
 init_session_middleware()
@@ -76,6 +81,14 @@ def edit_monitor_page(monitor_id: str) -> None:
     monitor_editor_page(monitor_id=monitor_id)
 
 
+@ui.page("/logs")
+async def logs_page(
+    monitor_id: int | None = None,
+    run_id: int | None = None,
+) -> None:
+    await logs_eval_page(initial_monitor_id=monitor_id, initial_run_id=run_id)
+
+
 @ui.page("/settings")
 def config_page() -> None:
     settings_page()
@@ -86,10 +99,15 @@ def main() -> None:
         # 1. Initialize DB first
         await init_db()
 
-        # 2. Start Scheduler
+        # 2. Seed default prompt & clean up stale running jobs from prior crashes
+        async with async_session() as session:
+            await ensure_default_prompt_version(session)
+            await cleanup_stale_running_jobs(session)
+
+        # 3. Start Scheduler
         start_scheduler()
 
-        # 3. Register OAuth (depends on DB if it checks for existing config)
+        # 4. Register OAuth (depends on DB if it checks for existing config)
         await register_oauth()
 
     app.on_startup(bootstrap)

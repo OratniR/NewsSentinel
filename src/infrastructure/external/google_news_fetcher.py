@@ -1,4 +1,5 @@
 import asyncio
+import logging
 import re
 import urllib.parse
 from concurrent.futures import ThreadPoolExecutor
@@ -9,6 +10,8 @@ import feedparser
 
 from src.domain.models import utc_now
 from src.domain.rules import build_google_news_when_operator, parse_published_at
+
+logger = logging.getLogger(__name__)
 
 DATE_OPERATOR_PATTERN = re.compile(r"\b(?:when|after|before):", re.IGNORECASE)
 
@@ -21,6 +24,18 @@ class GoogleNewsFetcher:
         self.region = region
         self.ceid = f"{region}:{language.split('-')[0]}"
         self._executor = ThreadPoolExecutor(max_workers=3)
+
+    def build_effective_query(
+        self,
+        query: str,
+        since: Optional[datetime] = None,
+        now: Optional[datetime] = None,
+    ) -> str:
+        effective_query = query
+        if since is not None and not DATE_OPERATOR_PATTERN.search(query):
+            when_operator = build_google_news_when_operator(since, now or utc_now())
+            effective_query = f"{query.strip()} {when_operator}".strip()
+        return effective_query
 
     async def fetch(
         self, query: str, since: Optional[datetime] = None
@@ -37,10 +52,7 @@ class GoogleNewsFetcher:
     def _fetch_sync(
         self, query: str, since: Optional[datetime] = None
     ) -> List[Dict[str, str]]:
-        effective_query = query
-        if since is not None and not DATE_OPERATOR_PATTERN.search(query):
-            when_operator = build_google_news_when_operator(since, utc_now())
-            effective_query = f"{query.strip()} {when_operator}".strip()
+        effective_query = self.build_effective_query(query, since=since)
 
         encoded_query = urllib.parse.quote(effective_query)
         url = f"{self.BASE_URL}?q={encoded_query}&hl={self.language}&gl={self.region}&ceid={self.ceid}"
@@ -66,4 +78,20 @@ class GoogleNewsFetcher:
             ),
             reverse=True,
         )
-        return [article for _, article in dated_results]
+        articles = [article for _, article in dated_results]
+        logger.info(
+            "Fetched %d articles from Google News RSS (query=%r)",
+            len(articles),
+            effective_query,
+        )
+        if logger.isEnabledFor(logging.DEBUG):
+            for idx, article in enumerate(articles, start=1):
+                logger.debug(
+                    "  [%d] published=%r source=%r title=%r link=%s",
+                    idx,
+                    article["published"],
+                    article["source"],
+                    article["title"],
+                    article["link"],
+                )
+        return articles

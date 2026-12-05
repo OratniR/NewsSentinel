@@ -9,6 +9,7 @@ services:
       - ./data:/app/data
     environment:
       - PORT=${APP_PORT:-8080}
+      - LOG_LEVEL=${LOG_LEVEL:-INFO}
       - NVIDIA_API_KEY=${NVIDIA_API_KEY}
       - SLACK_WEBHOOK_URL=${SLACK_WEBHOOK_URL}
       - APP_SECRET=${APP_SECRET}

@@ -11,6 +11,7 @@ from src.infrastructure.external.nvidia_service import (
     NVIDIA_BASE_URL,
     NvidiaService,
     parse_analysis_response,
+    parse_analysis_response_detailed,
 )
 
 
@@ -76,12 +77,23 @@ async def test_nvidia_service_analyze_relevance_streaming_and_fenced_json():
         ),
     ):
         service = NvidiaService(api_key="test_key")
-        result = await service.analyze_relevance(
+        detailed = await service.analyze_relevance_detailed(
             "AI chip demand",
             {"title": "NVIDIA surges", "summary": "Record demand", "source": "News"},
+            min_score=8,
         )
 
-    assert result == {"score": 9, "reasoning": "Direct impact", "notify": True}
+    assert detailed.to_summary_dict() == {
+        "score": 9,
+        "reasoning": "Direct impact",
+        "notify": True,
+    }
+    assert detailed.parse_ok is True
+    assert detailed.thinking_content == "Let me think... Still thinking"
+    assert '"score": 9' in detailed.raw_response
+    assert detailed.latency_ms >= 0
+    assert len(detailed.rendered_prompt_hash) == 64
+
     mock_client.chat.completions.create.assert_awaited_once()
     call_kwargs = mock_client.chat.completions.create.await_args.kwargs
     assert call_kwargs["model"] == DEFAULT_NVIDIA_MODEL
@@ -90,8 +102,10 @@ async def test_nvidia_service_analyze_relevance_streaming_and_fenced_json():
     assert call_kwargs["max_tokens"] == 16384
     assert call_kwargs["extra_body"] == DEFAULT_EXTRA_BODY
     assert call_kwargs["stream"] is True
-    assert call_kwargs["messages"][0]["role"] == "user"
-    assert "AI chip demand" in call_kwargs["messages"][0]["content"]
+    assert call_kwargs["messages"][0]["role"] == "system"
+    assert call_kwargs["messages"][1]["role"] == "user"
+    assert "AI chip demand" in call_kwargs["messages"][1]["content"]
+    assert "score >= 8" in call_kwargs["messages"][1]["content"]
 
 
 @pytest.mark.asyncio
@@ -129,6 +143,34 @@ def test_parse_analysis_response_handles_fences_and_non_dict():
         "reasoning": "AI response blocked or empty (Invalid JSON)",
         "notify": False,
     }
+
+
+@pytest.mark.parametrize(
+    "raw_json,expected_err_substr",
+    [
+        (
+            '{"score": 15, "reasoning": "Too high", "notify": true}',
+            "score out of range: 15",
+        ),
+        (
+            '{"score": -1, "reasoning": "Negative", "notify": false}',
+            "score out of range: -1",
+        ),
+        (
+            '{"score": true, "reasoning": "Bool score", "notify": true}',
+            "invalid score type",
+        ),
+        ('{"score": 7, "reasoning": 123, "notify": true}', "invalid reasoning type"),
+        ('{"score": 7, "reasoning": "ok", "notify": "yes"}', "invalid notify type"),
+    ],
+)
+def test_parse_score_out_of_range(raw_json, expected_err_substr):
+    parsed = parse_analysis_response_detailed(raw_json)
+    assert parsed.parse_ok is False
+    assert parsed.score == 0
+    assert parsed.notify is False
+    assert parsed.error_message is not None
+    assert expected_err_substr in parsed.error_message
 
 
 @pytest.mark.asyncio
