@@ -3,7 +3,8 @@
 Automated market intelligence system for Raspberry Pi.
 
 ## Features
-- **Smart Monitoring**: Filters news using Gemini AI based on your specific hypothesis.
+- **Smart Monitoring**: Filters news using NVIDIA's OpenAI-compatible AI API (`nvidia/nemotron-3.5-lightning-30b-a3b`) based on your specific hypothesis.
+- **Incremental Updates**: Fetches and analyzes only articles published since each monitor's last run (or the last 24 hours on the first run).
 - **Privacy First**: Runs locally on your device.
 - **Dashboard**: Simple web UI to manage monitors and view status.
 - **Notifications**: Slack integration for high-relevance alerts.
@@ -20,9 +21,10 @@ This project is optimized for Raspberry Pi 5 deployment using Docker.
    ```
 3. **Configure Environment**:
    Create a `.env` file to configure keys and **Ports**:
-   ```bash
-   APP_PORT=8090  # Change if 8080 is occupied
-   GOOGLE_API_KEY=your_key
+   ```env
+   APP_PORT=8090  # Optional (defaults to 8080)
+   NVIDIA_API_KEY=your_nvidia_api_key
+   SLACK_WEBHOOK_URL=your_slack_webhook_url  # Optional; can also be set in Settings UI
    ```
    Or edit `docker-compose.yml` directly.
 
@@ -32,33 +34,38 @@ This project is optimized for Raspberry Pi 5 deployment using Docker.
    ```
 
 5. **Access**:
-   Open `http://<raspberry-pi-ip>:<APP_PORT>`.
+   Open `http://<raspberry-pi-ip>:<APP_PORT>` (default port `8080`).
 
 ## Setup (Local Development)
 
 1. **Install Dependencies**
    ```bash
    pip install -e .
+   # Or with dev tools (pytest, ruff, mypy):
+   pip install -e ".[dev]"
    ```
 
-2. **Run the App**
+2. **Configure Environment**
+   Create a `.env` file in the project root (loaded automatically via `python-dotenv`):
+   ```env
+   NVIDIA_API_KEY=your_nvidia_api_key
+   ```
+
+3. **Run the App**
    ```bash
    python -m src.main
    ```
-   Access the dashboard at `http://localhost:8080`.
+   Access the dashboard at `http://localhost:8080` (override with `PORT=<port>`).
 
-3. **Configure**
-   - Go to "Settings" in the dashboard.
-   - **Option A (Simplest)**: Enter your **Gemini API Key**.
-   - **Option B (OAuth)**:
-     1. Create a Project in [Google Cloud Console](https://console.cloud.google.com/).
-     2. Create an OAuth 2.0 Client ID (Web Application).
-     3. Add Authorized Redirect URI: `http://localhost:8080/auth`.
-     4. Enter Client ID & Secret in Settings and click "Sign in with Google".
-   - Enter your **Slack Webhook URL**.
+4. **Configure via Dashboard**
+   - Go to **Settings** (`/settings`) in the dashboard.
+   - **NVIDIA API Key**: Leave blank if `NVIDIA_API_KEY` is already set in `.env` (recommended), or enter it directly in Settings.
+   - **NVIDIA Model**: Defaults to `nvidia/nemotron-3.5-lightning-30b-a3b`.
+   - **Slack Webhook URL**: Enter your webhook URL and use **Test Slack Webhook** to verify delivery.
 
 ## Architecture
 - **Framework**: NiceGUI (FastAPI + Vue)
-- **Database**: SQLite (Async)
-- **News Source**: Google News RSS
-- **AI**: Gemini 1.5 Flash / Pro (Configurable)
+- **Database**: SQLite (Async via SQLModel + aiosqlite)
+- **Scheduler**: APScheduler (hourly check interval)
+- **News Source**: Google News RSS (incremental since last run)
+- **AI**: NVIDIA OpenAI-compatible API (`nvidia/nemotron-3.5-lightning-30b-a3b`)
