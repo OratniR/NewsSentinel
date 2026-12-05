@@ -1,10 +1,11 @@
 from typing import Any
 
 from nicegui import ui
-from sqlmodel import delete, select
+from sqlmodel import select
 
+from src.application.eval_service import delete_monitor_cascade
 from src.application.worker import check_news_job
-from src.domain.models import Monitor, NotificationLog
+from src.domain.models import Monitor
 from src.infrastructure.persistence.database import async_session
 
 from .layout import frame
@@ -22,13 +23,7 @@ async def toggle_monitor(monitor: Monitor) -> None:
 
 async def delete_monitor_task(monitor_id: int) -> None:
     async with async_session() as session:
-        # Delete logs first (manual cascade)
-        await session.exec(
-            delete(NotificationLog).where(NotificationLog.monitor_id == monitor_id)  # type: ignore[arg-type]
-        )
-        # Delete monitor
-        await session.exec(delete(Monitor).where(Monitor.id == monitor_id))  # type: ignore[arg-type]
-        await session.commit()
+        await delete_monitor_cascade(session, monitor_id)
     ui.notify("Monitor deleted", type="positive")
 
 
@@ -65,6 +60,13 @@ async def dashboard_page() -> None:
                         ui.label(status_text).classes("text-xs text-gray-500 w-full")
 
                     with ui.row().classes("mt-4 justify-end w-full gap-2"):
+                        ui.button(
+                            "Logs",
+                            on_click=lambda m=monitor: ui.navigate.to(
+                                f"/logs?monitor_id={m.id}"
+                            ),
+                        ).props("flat small")
+
                         ui.button(
                             "Edit",
                             on_click=lambda m=monitor: ui.navigate.to(

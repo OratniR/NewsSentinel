@@ -4,6 +4,10 @@ from dotenv import load_dotenv
 from nicegui import ui
 from sqlmodel import select
 
+from src.application.prompt_service import (
+    get_active_prompt_version,
+    prompt_version_to_config,
+)
 from src.domain.models import Monitor, Setting
 from src.infrastructure.external.google_news_fetcher import GoogleNewsFetcher
 from src.infrastructure.external.nvidia_service import (
@@ -105,22 +109,27 @@ def monitor_editor_page(monitor_id: str | None = None) -> None:
                 ui.label("No articles found for this query.").classes("text-red-400")
             return
 
-        # 2. Analyze top 3
+        # 2. Analyze top 3 using active PromptVersion
         load_dotenv()
         api_key = await get_config("nvidia_api_key") or os.getenv("NVIDIA_API_KEY")
         model_name = (
             await get_config("nvidia_model", DEFAULT_NVIDIA_MODEL)
             or DEFAULT_NVIDIA_MODEL
         )
+        async with async_session() as session:
+            active_prompt = await get_active_prompt_version(session)
+        prompt_config = prompt_version_to_config(active_prompt)
+        effective_model = prompt_config.model_name or model_name
+        preview_min_score = int(min_score_input.value)
 
         ai = NvidiaService(
             api_key=api_key,
-            model_name=model_name,
+            model_name=effective_model,
         )
 
         with preview_container:
             ui.label(
-                f"Found {len(articles)} articles. Analyzing top 3 with {model_name}..."
+                f"Found {len(articles)} articles. Analyzing top 3 with {effective_model} (prompt: {active_prompt.name})..."
             ).classes("text-sm text-gray-500")
 
             for article in articles[:3]:
@@ -138,21 +147,59 @@ def monitor_editor_page(monitor_id: str | None = None) -> None:
                         ui.label("Analyzing...")
 
                     # Run analysis
-                    analysis = await ai.analyze_relevance(
-                        hypothesis_input.value, article
+                    analysis = await ai.analyze_relevance_detailed(
+                        hypothesis_input.value,
+                        article,
+                        prompt_config=prompt_config,
+                        min_score=preview_min_score,
                     )
 
                     # Update UI
                     result_row.clear()
                     with result_row:
-                        score = analysis.get("score", 0)
-                        color = (
-                            "green" if score >= 7 else "orange" if score >= 4 else "red"
+                        if analysis.parse_ok:
+                            color = (
+                                "green"
+                                if analysis.score >= preview_min_score
+                                else "orange"
+                                if analysis.score >= 4
+                                else "red"
+                            )
+                            ui.badge(
+                                f"Score: {analysis.score}/10", color=color
+                            ).classes("text-lg")
+                        else:
+                            ui.badge("Parse/API Error", color="red").classes("text-lg")
+                        ui.label(analysis.reasoning).classes("italic text-gray-300")
+                        ui.label(f"({analysis.latency_ms}ms)").classes(
+                            "text-xs text-gray-500"
                         )
-                        ui.badge(f"Score: {score}/10", color=color).classes("text-lg")
-                        ui.label(str(analysis.get("reasoning", ""))).classes(
-                            "italic text-gray-300"
-                        )
+
+                    if analysis.thinking_content or analysis.raw_response:
+                        with ui.expansion("Debug (Thinking / Raw)").classes(
+                            "w-full mt-2 text-xs"
+                        ):
+                            if analysis.thinking_content:
+                                ui.label("Thinking:").classes(
+                                    "font-bold text-purple-300"
+                                )
+                                ui.code(analysis.thinking_content).classes("w-full")
+                            if analysis.raw_response:
+                                ui.label("Raw Response:").classes(
+                                    "font-bold text-blue-300"
+                                )
+                                ui.code(analysis.raw_response).classes("w-full")
+
+                    if analysis.thinking_content or analysis.raw_response:
+                        with ui.expansion("Debug (Thinking / Raw)").classes(
+                            "w-full mt-2 text-xs"
+                        ):
+                            if analysis.thinking_content:
+                                ui.label("Thinking:").classes("font-bold text-purple-300")
+                                ui.code(analysis.thinking_content).classes("w-full")
+                            if analysis.raw_response:
+                                ui.label("Raw Response:").classes("font-bold text-blue-300")
+                                ui.code(analysis.raw_response).classes("w-full")
 
     with frame("Monitor Editor"):
         with ui.card().classes("w-full max-w-3xl mx-auto p-6"):

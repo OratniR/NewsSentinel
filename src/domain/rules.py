@@ -14,6 +14,12 @@ class DatedArticle:
     published_at: datetime
 
 
+@dataclass(frozen=True)
+class SkippedArticle:
+    article: dict[str, str]
+    published_at: datetime | None
+
+
 def ensure_utc(dt: datetime) -> datetime:
     if dt.tzinfo is None:
         return dt.replace(tzinfo=timezone.utc)
@@ -63,22 +69,29 @@ def build_google_news_when_operator(since: datetime, now: datetime) -> str:
     return f"when:{days}d"
 
 
-def filter_articles_since(
+def partition_articles_since(
     articles: Sequence[dict[str, str]], since: datetime
-) -> tuple[list[DatedArticle], int]:
+) -> tuple[list[DatedArticle], list[SkippedArticle]]:
     cutoff = ensure_utc(since)
     kept: list[DatedArticle] = []
-    skipped_count = 0
+    skipped: list[SkippedArticle] = []
 
     for article in articles:
         published_at = parse_published_at(article.get("published"))
         if published_at is None or published_at <= cutoff:
-            skipped_count += 1
+            skipped.append(SkippedArticle(article=article, published_at=published_at))
             continue
         kept.append(DatedArticle(article=article, published_at=published_at))
 
     kept.sort(key=lambda item: item.published_at, reverse=True)
-    return kept, skipped_count
+    return kept, skipped
+
+
+def filter_articles_since(
+    articles: Sequence[dict[str, str]], since: datetime
+) -> tuple[list[DatedArticle], int]:
+    kept, skipped = partition_articles_since(articles, since)
+    return kept, len(skipped)
 
 
 def should_trigger_notification(analysis: dict[str, Any], min_score: int) -> bool:
